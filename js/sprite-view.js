@@ -3,7 +3,7 @@ import { leerArchivo, foto } from './api.js';
 import { h, vaciar, boton, ponerGlifo, lista, encajar, quieto, mayuscula, fallo } from './dom.js';
 
 const FONDOS = { prado: 'Prado', cielo: 'Cielo', noche: 'Noche', blanco: 'Blanco', negro: 'Negro', cuadros: 'Cuadrícula' }, COLOR = { noche: '#2a1f4a', cielo: '#8fd0f5', blanco: '#ffffff', negro: '#000000', prado: '#78bf5a' };
-const RUMBO = { este: [1, 0], sureste: [1, 1], sur: [0, 1], suroeste: [-1, 1], oeste: [-1, 0], noroeste: [-1, -1], norte: [0, -1], noreste: [1, -1] }, ACCION = { idle: 'Respirar', walk: 'Caminar', run: 'Correr', attack: 'Atacar', jump: 'Saltar', fly: 'Volar', swim: 'Nadar', dance: 'Bailar', shake: 'Temblar', spin: 'Girar', dibujo: 'Dibujo', quieto: 'Quieto' };
+const RUMBO = { este: [1, 0], sureste: [1, 1], sur: [0, 1], suroeste: [-1, 1], oeste: [-1, 0], noroeste: [-1, -1], norte: [0, -1], noreste: [1, -1] }, ACCION = { idle: 'Respirar', walk: 'Caminar', run: 'Correr', attack: 'Atacar', jump: 'Saltar', fly: 'Volar', swim: 'Nadar', dance: 'Bailar', shake: 'Temblar', spin: 'Girar', wave: 'Saludar', kick: 'Chutar', cheer: 'Brazos arriba', point: 'Señalar', think: 'Pensar', sit: 'Sentado', kneel: 'De rodillas', lie: 'Tumbado', dibujo: 'Dibujo', quieto: 'Quieto' };
 
 export class VisorSprite {
   /** `hojas`: [{ nombre, png, json? }] — una hoja por animación; se puede cambiar entre ellas */

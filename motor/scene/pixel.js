@@ -4,7 +4,7 @@ import { Rng } from '../core/rng.js';
 import { clamp, RAD } from '../core/math.js';
 import { ramp, mixHex, hexToLab, nearestIndex, PALETTES } from '../core/color.js';
 import { renderSprite, fitView, detailFor, limitColors } from '../render/pixelize.js';
-import { poseAt, resolveAnimation, ANIM_INFO } from '../sculpt/animate.js';
+import { poseAt, resolveAnimation, ANIM_INFO, QUIETAS, MOMENTO, alSuelo } from '../sculpt/animate.js';
 import { Brush, bay, rgb, paintSky, paintStars, paintNebula, paintSun, paintCloud, cloudTones, paintFar, paintRoom } from './backdrop.js';
 import { GROUNDS, modelOf } from './world.js';
 import { get } from '../library/catalog.js';
@@ -29,7 +29,7 @@ export function paintScene(w, { frames = 1, colors = 112, palette = null, onProg
     const rows = def.ground ? Math.min(H, horizon + 2) : H; paintSky(p, w, rows); for (let y = rows; y < H; y++) for (let x = 0; x < W; x++) p.px(x, y, fogC); const back = rng.fork('fondo');
     if (def.space) { paintNebula(p, w, rows, noise, w.place === 'luna' ? ['#2a2a6a', '#4a2a6a'] : ['#6a3fc0', '#2f7fd0']); stars = paintStars(p, w, rows, back, 1.5); } else if (w.hour.dark && !w.weather.mix && !def.cave && !def.under) stars = paintStars(p, w, rows, back, 0.8);
     if (!def.space && !def.cave && !def.under && !(w.weather.mix && w.weatherId !== 'nublado')) {
-      const sx = W * (0.5 + w.side * 0.27), sy = horizon * (w.hour.at + 0.03), r = Math.max(5, Math.round(H * (w.hour.dark ? 0.062 : ['atardecer', 'amanecer'].includes(w.hourId) ? 0.085 : 0.055))); paintSun(p, w, Math.round(sx), Math.round(sy), r, w.hour.sun || w.hour.moon, { moon: !w.hour.sun }); w.sunAt = [sx, sy];
+      const sx = W * (0.5 + w.side * (w.luna ? 0.16 : 0.27)), sy = horizon * (w.luna ? 0.4 : w.hour.at + 0.03), r = Math.max(5, Math.round(H * (w.hour.dark ? (w.luna ? 0.14 : 0.062) : ['atardecer', 'amanecer'].includes(w.hourId) ? 0.085 : 0.055))); paintSun(p, w, Math.round(sx), Math.round(sy), r, w.hour.sun || w.hour.moon, { moon: !w.hour.sun }); w.sunAt = [sx, sy];
     }
     const amount = def.space || def.cave || def.under ? 0 : (def.clouds || 1) * (w.weather.clouds ?? 1);
     for (let i = 0; i < Math.round((W / 72) * amount); i++) { const u = back.next(), y = horizon * (0.12 + 0.62 * u), far = 1 - u; paintCloud(p, back.range(0, W), y, (W * 0.05 + W * 0.17 * far) * back.range(0.7, 1.3), cloudTones(w, 0.12 + u * 0.4), back, w.side, horizon); }
@@ -64,7 +64,7 @@ export function paintScene(w, { frames = 1, colors = 112, palette = null, onProg
     if (px < 2.4 || X < -px * 1.5 || X > W + px * 1.5) { sprites.push(null); continue; }
     const m = sculpted(it), s = px / m.bounds.size[1], look = Math.atan2(eye - it.y - it.h * 0.5, it.d) / RAD, pitch = clamp(look + (it.role === 'sujeto' && !w.room ? 3 : 1), -14, 24), yaw = it.turn - Math.atan2(it.x, it.d) / RAD, b = m.bounds.size, cy = Math.abs(Math.cos(yaw * RAD)), sy = Math.abs(Math.sin(yaw * RAD));
     const name = it.action ? resolveAnimation(m.rig, it.action) : animated && it.role === 'sujeto' ? resolveAnimation(m.rig, it.fly && ['ave', 'bipedo', 'cuadrupedo', 'flotante'].includes(m.rig) ? 'fly' : it.fly && m.rig === 'pez' ? 'swim' : 'idle') : animated && it.fly && it.role === 'decorado' && m.rig !== 'objeto' ? resolveAnimation(m.rig, m.rig === 'pez' ? 'swim' : 'fly') : null, turns = name && animated ? Math.max(1, Math.round((frames * 100) / ((ANIM_INFO[name]?.frames || 8) * (ANIM_INFO[name]?.ms || 90)))) : 1;
-    const clip = {}; const phases = !name ? [null] : animated ? Array.from({ length: frames }, (_, j) => ((j / frames) * turns + it.phase) % 1) : [it.role === 'sujeto' && (it.action || 'idle') === 'idle' ? 0.12 + it.phase : { walk: 0.12, run: 0.15, attack: 0.5, jump: 0.45, fly: 0.2, dance: 0.3, swim: 0.2 }[name] ?? 0.2], grow = name ? 1.5 : 1.06, bw = Math.ceil((b[0] * cy + b[2] * sy) * s * grow) + 8, bh = Math.ceil((b[1] * Math.cos(pitch * RAD) + (b[2] * cy + b[0] * sy) * Math.abs(Math.sin(pitch * RAD))) * s * grow) + 8, poses = phases.map((t) => (name ? poseAt(m.rig, name, t) : null));
+    const clip = {}; const phases = !name ? [null] : animated ? Array.from({ length: frames }, (_, j) => ((j / frames) * turns + it.phase) % 1) : [it.role === 'sujeto' && (it.action || 'idle') === 'idle' ? 0.12 + it.phase : MOMENTO[name] ?? 0.2], grow = name ? 1.5 : 1.06, bw = Math.ceil((b[0] * cy + b[2] * sy) * s * grow) + 8, bh = Math.ceil((b[1] * Math.cos(pitch * RAD) + (b[2] * cy + b[0] * sy) * Math.abs(Math.sin(pitch * RAD))) * s * grow) + 8, poses = phases.map((t) => { if (!name) return null; const q = poseAt(m.rig, name, t); if (!QUIETAS.has(name) || it.fly) return q; const r = q.root?.t || [0, 0, 0]; return { ...q, root: { ...q.root, t: [r[0], r[1] + alSuelo(m, q), r[2]] } }; });
     const whole = fitView(m, [null], { yaw, pitch, width: bw, height: bh, scale: s }), a = air(it.d), own = w.dark || def.cave || w.room;
     // Solo se dibuja el trozo que cae dentro del cuadro
     clip.x = clamp(whole.ox - Math.round(X) - 3, 0, bw - 1); clip.y = clamp(whole.oy - Math.round(Y) - 3, 0, bh - 1); clip.w = clamp(W + 6 + whole.ox - Math.round(X), 1, bw) - clip.x; clip.h = clamp(H + 6 + whole.oy - Math.round(Y), 1, bh) - clip.y; if (clip.w < 2 || clip.h < 2) { sprites.push(null); continue; }

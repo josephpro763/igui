@@ -12,11 +12,12 @@ import { BICHOS, HATS, COVERS, TINTES } from './kinds.js';
 import { hexToLch, shiftHex, lchToHex } from '../core/color.js';
 import { MATERIAL_NAMES } from '../sculpt/materials.js';
 import { sceneSize } from '../scene/places.js';
+import { poseAt, resolveAnimation, MOMENTO, alSuelo } from '../sculpt/animate.js';
 
 // Parte del cuerpo → nombres de material y de hueso que le corresponden en las esculturas
 export const PARTS = {
-  ojos: [[], []], pelo: [['pelo', 'melena', 'crin', 'lana'], []], piel: [['piel', 'cara'], []], alas: [['ala', 'ala2', 'membrana', 'alita', 'pluma', 'plumas'], ['ala']], ropa: [['ropa', 'tunica', 'vestido', 'tela', 'acero'], []], pantalon: [['pantalon'], []], botas: [['bota'], []], guantes: [['guante'], []], barriga: [['panza'], []], cresta: [['cresta'], []],
-  cola: [['cola'], ['cola']], cuernos: [['cuerno', 'asta', 'cuernos'], []], patas: [['pata', 'pie'], ['pata']], aletas: [['aleta', 'aletas'], ['aleta']], caparazon: [['concha'], []], techo: [['teja'], []], paredes: [['pared', 'muro'], []], hojas: [['hojas', 'hoja'], []], pico: [['pico'], []], orejas: [['oreja'], ['oreja']], escamas: [['escama'], []], puas: [['pua'], []],
+  ojos: [[], []], pelo: [['pelo', 'melena', 'crin', 'lana'], []], piel: [['piel', 'cara'], []], alas: [['ala', 'ala2', 'membrana', 'alita', 'pluma', 'plumas'], ['ala']], ropa: [['ropa', 'tunica', 'vestido', 'tela', 'acero'], []], pantalon: [['pantalon'], []], botas: [['bota'], []], guantes: [['guante'], []], manos: [['mano'], []], barriga: [['panza'], []], cresta: [['cresta'], []],
+  cola: [['cola'], ['cola']], cuernos: [['cuerno', 'asta', 'cuernos'], []], patas: [['pata', 'pie'], ['pata']], aletas: [['aleta', 'aletas'], ['aleta']], caparazon: [['concha'], []], techo: [['teja'], []], paredes: [['pared', 'muro'], []], hojas: [['hojas', 'hoja'], []], pico: [['pico'], []], orejas: [['oreja'], ['oreja']], escamas: [['escama'], []], puas: [['pua'], []], get zarpas() { return this.patas; }, mango: [['mango', 'madera', '#5a3528'], []], filo: [['hoja', 'acero', 'luz'], []],
 };
 
 // accesorio → [punto de enganche, hundido, escala]
@@ -35,9 +36,9 @@ export const isWearable = (id) => id in SPOT || catalog.get(id)?.category === 'a
 
 // ---------------------------------------------------------------- medidas
 
-// Punto más alto (axis 1, mirando desde arriba) o más adelantado (axis 2, mirando de frente) en un lugar
+// Punto más alto (axis 1, mirando desde arriba), más adelantado (axis 2, de frente) o más a un lado (axis 0) en un lugar
 export function surfaceAt(model, axis, a, b) {
-  const { rest: p, idx } = model, [u, v] = axis === 1 ? [0, 2] : [0, 1];
+  const { rest: p, idx } = model, [u, v] = axis === 1 ? [0, 2] : axis ? [0, 1] : [1, 2];
   let best = -Infinity;
   for (let t = 0; t < idx.length; t += 3) {
     const i = idx[t] * 3, j = idx[t + 1] * 3, k = idx[t + 2] * 3;
@@ -177,6 +178,7 @@ export function detallar(req) {
 // ---------------------------------------------------------------- pedido completo
 
 const SEAT = { // cómo se sube alguien: escala del jinete, hundido y postura
+  silla: { k: 1.25, sit: true, sink: 0.27 }, sillon: { k: 1.05, sit: true, sink: 0.2 }, sofa: { k: 0.92, sit: true, sink: 0.2 }, trono: { k: 0.95, sit: true, sink: 0.22 }, taburete: { k: 1.2, sit: true, sink: 0.27 }, banco: { k: 0.95, sit: true, sink: 0.27 }, columpio: { k: 0.95, sit: true, sink: 0.27 },
   kart: { k: 0.62, sit: true, sink: 0.3 }, descapotable: { k: 0.55, sink: 0.55 }, jeep: { k: 0.55, sink: 0.55 }, escuter: { k: 0.8, sit: true, sink: 0.3 }, patinete: { k: 0.86 }, quad: { k: 0.7, sit: true, sink: 0.3 }, triciclo: { k: 0.8, sit: true, sink: 0.3 }, monociclo: { k: 0.8, sit: true, sink: 0.26 }, sillaRuedas: { k: 0.72, sit: true, sink: 0.16 }, vagoneta: { k: 0.62, sink: 0.5 }, lancha: { k: 0.5, sink: 0.5 }, canoa: { k: 0.5, sit: true, sink: 0.24 }, kayak: { k: 0.5, sit: true, sink: 0.24 }, barca: { k: 0.5, sit: true, sink: 0.24 }, gondola: { k: 0.5, sink: 0.2 }, motoAgua: { k: 0.7, sit: true, sink: 0.3 }, alfombraVoladora: { k: 0.8, sit: true, sink: 0.3 }, caballitoBalancin: { k: 0.7, sit: true, sink: 0.3 },
   patineta: { k: 0.86, side: true }, trineo: { k: 0.72, sit: true, sink: 0.24 }, moto: { k: 0.8, sit: true, sink: 0.3 }, bicicleta: { k: 0.8, sit: true, sink: 0.3 }, coche: { k: 0.62, sink: 0.62 }, taxi: { k: 0.62, sink: 0.62 }, carreras: { k: 0.62, sink: 0.5 }, tractor: { k: 0.62, sit: true, sink: 0.32 },
   tanque: { k: 0.6, sink: 0.45 }, avioneta: { k: 0.62, sink: 0.55 }, avion: { k: 0.6, sit: true, sink: 0.3 }, globoAerostatico: { k: 0.4, y: 0.34, sink: 0 }, barcoPirata: { k: 0.4 }, velero: { k: 0.5 }, ovni: { k: 0.5, sink: 0.5 }, nube: { k: 0.8, sit: true, sink: 0.3 }, escoba: { k: 1, sit: true, sink: 0.26 }, varita: { k: 1, sit: true, sink: 0.26 }, lapiz: { k: 1, sit: true, sink: 0.26 }, cohete: { k: 0.55, sit: true, sink: 0.2 },
@@ -200,7 +202,7 @@ export function compose(req, { depth = 0 } = {}) {
   if (req.dibujo) printed(s, req.dibujo, req.color2);
   for (const [part, hex] of Object.entries(req.tonos || {})) {
     if (part === 'ojos') { for (const e of s.eyes) e.iris = hex; continue; }
-    for (const m of (PARTS[part] || [[part]])[0]) if (s.materials[m]) { const old = s.materials[m], d = old.color && old.color2 ? hexToLch(old.color2)[0] - hexToLch(old.color)[0] : -0.1; s.materials[m] = { ...old, color: hex, ...(old.color2 ? { color2: shiftHex(hex, { light: Math.max(-0.3, Math.min(0.3, d)) }) } : {}) }; }
+    for (const m of (PARTS[part] || [[part]])[0]) if (s.materials[m]) { const old = s.materials[m], d = old.color && old.color2 ? hexToLch(old.color2)[0] - hexToLch(old.color)[0] : -0.1; s.materials[m] = { ...old, color: hex, ...(old.color2 ? { color2: shiftHex(hex, { light: Math.max(-0.3, Math.min(0.3, d)) }) } : {}) }; } else for (const p of s.parts) if (p.mat === m) p.mat = hex; if (part === 'filo') for (const p of s.parts) if (p.mat?.blade) p.mat = { ...p.mat, color: hex };
   }
   for (const q of req.quitar || []) {
     const [mats, bones] = PARTS[q] || [[], []], where = catalog.has(q) ? (isWearable(q) ? spotOf(q) : 'mano') : null, off = (b) => bones.some((x) => typeof b === 'string' && new RegExp(`^${x}\\d*(\\.[LR])?$`).test(b));
@@ -214,8 +216,15 @@ export function compose(req, { depth = 0 } = {}) {
   if (req.material === 'arcoiris') rainbow(s);
   else if (req.material && MATERIAL_NAMES.includes(req.material)) s = revive(madeOf(s, req.material, req.color));
 
+  if (req.adornos?.length) adornar(s, req.adornos);
+  if (req.miembros) s = conPatas(s, req.miembros);
+
   const taken = new Set();
   for (const w of wear) {
+    if (/^(guantes|manoplas|guantesBoxeo)$/.test(w.id) && s.anchors.mano) { // los guantes van en las manos, uno en cada una
+      const d = s.anchors.mano, i = s.anchors.mano2 || { ...d, at: [-d.at[0], d.at[1], d.at[2]], bone: typeof d.bone === 'string' ? d.bone.replace('.R', '.L') : d.bone }, r = (w.id === 'guantesBoxeo' ? 0.13 : 0.1) * (d.size || 1), hex = w.color || '#e2455a'; s.hard();
+      for (const a of [d, i]) s.ball([a.at[0], a.at[1], a.at[2] - 0.05], [r, r, r * 1.1], { color: hex, rough: 0.6 }, { bone: a.bone }); continue;
+    }
     let [where, move = 0, scale = 1, mas = {}] = SPOT[w.id] || ['cabeza', 0, 1];
     if (!taken.has(where) && where !== 'cara') s.parts = s.parts.filter((p) => p.slot !== where); // quita el sombrero que ya llevaba
     taken.add(where);
@@ -224,7 +233,13 @@ export function compose(req, { depth = 0 } = {}) {
     if (where === 'cabeza' && a.llana !== undefined && STAND[w.id] !== undefined) move = (a.llana - a.at[1]) / a.size + STAND[w.id] * (Array.isArray(cut) ? cut[1] : cut ?? scale);
     attach(s, compose(w, { depth: depth + 1 }), where, { scale: cut ?? scale, move: [0, move * a.size, where === 'cuello' ? 0.004 * n : (mas.z || 0) * a.size], ...(mas.rot ? { rot: mas.rot } : {}) });
   }
-  hold.slice(0, 2).forEach((h, i) => {
+  for (const h of hold.filter((q) => q.en === 'hombro')) { // «un loro en el hombro»
+    const item = compose(h, { depth: depth + 1 }), b = sketch(item).bounds, a = s.anchors.cuello || s.anchors.cabeza, z = a.size || 1, k = (0.44 * z) / Math.max(...b.size); s.use(item, { at: [a.at[0] + 0.27 * z - b.center[0] * k, a.at[1] - 0.03 * z - b.lo[1] * k, a.at[2] - b.center[2] * k], scale: k, bone: a.bone, slot: 'hombro' });
+  }
+  for (const h of hold.filter((q) => q.en === 'pies')) { // el balón que se chuta
+    const item = compose(h, { depth: depth + 1 }), b = sketch(item).bounds, m = sketch(s).bounds, k = (0.3 * m.size[1]) / Math.max(...b.size) / 1.25; s.use(item, { at: [-0.13 - b.center[0] * k, m.lo[1] - b.lo[1] * k + 0.1, m.hi[2] + 0.42 - b.center[2] * k], scale: k });
+  }
+  hold.filter((q) => !q.en).slice(0, 2).forEach((h, i) => {
     const item = compose(h, { depth: depth + 1 }), hc = get(h.id), where = i ? 'mano2' : 'mano', a = s.anchors[where];
     s.parts = s.parts.filter((p) => p.slot !== where && !(i === 0 && p.slot === 'mano'));
     const b = sketch(item).bounds, max = Math.max(...b.size), grip = b.lo[1] < -0.12 && b.size[1] > b.size[0] * 1.1; // el mango está en el origen
@@ -239,16 +254,47 @@ export function compose(req, { depth = 0 } = {}) {
       s.use(item, { at: [(i ? 1 : -1) * (m.size[0] / 2 + (b.size[0] * k) / 2 + 0.04) + m.center[0], m.lo[1] - b.lo[1] * k, m.hi[2] * 0.4], scale: k });
     }
   });
-  const sobre = req.sobre || (hecha && c.sobre) || null; if (sobre && catalog.has(sobre.id) && depth < 2) s = ride(s, compose(sobre, { depth: depth + 1 }), sobre.id);
+  const sobre = req.sobre || (hecha && c.sobre) || null; if (sobre && catalog.has(sobre.id) && depth < 2) s = ride(s, compose(sobre, { depth: depth + 1 }), sobre.id, sobre.postura);
   s.name = req.nombre || c.name;
   return s;
 }
 const toJSON = (s) => (s.toJSON ? s.toJSON() : s);
 
+/** La figura, quieta en una postura («sentado», «corriendo»…). Sin postura, tal cual */
+export function posado(spec, accion) {
+  if (!accion || accion === 'idle') return spec; const name = resolveAnimation(spec.rig || 'objeto', accion); if (name === 'idle' || name === 'spin') return spec;
+  const pose = poseAt(spec.rig, name, MOMENTO[name] ?? 0.12), m = sketch(spec), s = new Sculpt(spec.name, { rig: 'objeto', res: spec.res }); s.use(spec, { pose, at: [0, ['jump', 'fly'].includes(name) ? 0 : alSuelo(m, pose), 0] });
+  s.view = spec.view || (name === 'lie' ? { yaw: 58, pitch: 22 } : name === 'sit' ? { yaw: 34, pitch: 12 } : ['walk', 'run', 'kick', 'attack', 'swim'].includes(name) ? { yaw: 46, pitch: 9 } : undefined); if (!s.view) delete s.view; return s;
+}
+
+// «Una hamburguesa con patas y brazos»: la figura sube y le salen piernas de goma, con sus zapatos y sus guantes
+function conPatas(s, { patas, brazos, color } = {}) {
+  withAnchors(s); const m = sketch(s), { lo, hi, size, center: c } = m.bounds, W = Math.max(0.3, Math.min(size[0], 1.6)), k = Math.max(0.42, Math.min(1.3, (size[0] + size[1]) / 2)), L = patas ? 0.36 * k : 0, dy = L - lo[1], r = 0.042 * k, tinta = color || '#3a2f3d', y = (v) => v + dy, cy = lo[1] + size[1] * 0.46, cx = (a) => { const v = surfaceAt(m, 0, cy + a, c[2]); return v > -1e9 ? v : hi[0]; }, x = W * 0.21, X = cx(0) - 0.03 * k, q = new Sculpt(s.name, { rig: 'bipedo', res: 72 });
+  q.bone('torso', 'root', [c[0], y(lo[1] + 0.02), c[2]]).bones2('brazo', 'torso', [X, y(cy), c[2]]).bones2('codo', 'brazo', [X + 0.16 * k, y(cy - 0.1 * k), c[2] + 0.03 * k]).bones2('pierna', 'root', [x, y(lo[1] + 0.03 * k), c[2]]).bones2('rodilla', 'pierna', [x, y(lo[1]) - L * 0.46, c[2]]);
+  q.use(s, { at: [0, dy, 0], bone: 'torso' }); q.mat('goma', { color: tinta, rough: 0.6 }).mat('bota', { color: '#d8403a', rough: 0.5 }).mat('guante', { color: '#fdfaf2', rough: 0.6 });
+  if (patas) q.soft('patas', 0.02).limb([[x, y(lo[1] + 0.08 * k), c[2], r], [x, y(lo[1]) - L * 0.46, c[2] + 0.01, r], [x, 0.06 * k, c[2], r]], 'goma', { bones: ['pierna.L', 'rodilla.L'], mirror: true }).ball([x + 0.012 * k, 0.052 * k, c[2] + 0.05 * k], [0.09 * k, 0.062 * k, 0.135 * k], 'bota', { bone: 'rodilla.L', mirror: true }).cut('box', { at: [0, -0.5, 0], size: [9, 1, 9] }, 'bota').hard();
+  if (brazos) q.soft('brazos', 0.02).limb([[X, y(cy), c[2], r * 0.92], [X + 0.16 * k, y(cy - 0.1 * k), c[2] + 0.03 * k, r * 0.92]], 'goma', { bone: 'brazo.L', mirror: true }).limb([[X + 0.16 * k, y(cy - 0.1 * k), c[2] + 0.03 * k, r * 0.92], [X + 0.2 * k, y(cy - 0.24 * k), c[2] + 0.13 * k, r * 0.92]], 'goma', { bone: 'codo.L', mirror: true }).ball([X + 0.205 * k, y(cy - 0.27 * k), c[2] + 0.15 * k], 0.075 * k, 'guante', { bone: 'codo.L', mirror: true }).hard();
+  for (const [n, a] of Object.entries(s.anchors)) q.anchors[n] = { ...a, at: [a.at[0], y(a.at[1]), a.at[2]], bone: 'torso' };
+  if (brazos) q.anchor('mano', [-X - 0.205 * k, y(cy - 0.27 * k), c[2] + 0.16 * k], { bone: 'codo.R', size: 0.86 * k, rot: [18, 0, 12] }).anchor('mano2', [X + 0.205 * k, y(cy - 0.27 * k), c[2] + 0.17 * k], { bone: 'codo.L', size: 0.72 * k });
+  q.view = { yaw: 24, pitch: 8 }; return q;
+}
+
+// Detalles sobre una figura que no los traía: una puerta en el tronco, ventanitas, llamas pintadas en los lados
+function adornar(s, lista) {
+  const m = sketch(s), { lo, size, center: c } = m.bounds, frente = (x, y) => surfaceAt(m, 2, x, y);
+  const arco = (w, h) => [[-w, 0], [w, 0], ...Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [Math.cos(a) * w, h - w + Math.sin(a) * w]; })];
+  for (const a of lista) {
+    if (a.id === 'puerta') { const h = Math.min(0.42, size[1] * 0.24), w = h * 0.34, y = lo[1] + size[1] * 0.03, z = Math.max(frente(c[0], y + h * 0.3), frente(c[0], y + h * 0.75)); if (z < -1e9) continue; s.extrude([c[0], y, z], arco(w * 1.24, h * 1.1), h * 0.16, '#6b4a30', { bone: 'root', bevel: 0.01 }).extrude([c[0], y + 0.004, z + h * 0.05], arco(w, h), h * 0.14, a.color || '#c8553c', { bone: 'root', bevel: 0.008 }).ball([c[0] + w * 0.55, y + h * 0.42, z + h * 0.15], h * 0.045, 'oro', { bone: 'root' }); }
+    if (a.id === 'ventana') for (const d of [1, -1]) { const x = c[0] + d * size[0] * 0.17, y = lo[1] + size[1] * 0.42, z = frente(x, y), r = Math.min(0.1, size[0] * 0.09); if (z > -1e9) s.cyl([x, y, z], r * 1.25, 0.05, '#6b4a30', { rot: [90, 0, 0], bone: 'root' }).cyl([x, y, z + 0.02], r, 0.05, { color: '#ffe08a', emit: 0.7 }, { rot: [90, 0, 0], bone: 'root' }); }
+    if (a.id === 'llamas') { const y = lo[1] + size[1] * 0.42, z = c[2] + size[2] * 0.24, L = size[2] * 0.6, h = size[1] * 0.13, x = Math.max(surfaceAt(m, 0, y, c[2]), surfaceAt(m, 0, y, z)); if (x < -1e9) continue; const llama = (k) => [[-0.02, -0.9], [0.5, -0.8], [0.32, -0.45], [0.86, -0.35], [0.42, 0.05], [1, 0.2], [0.4, 0.5], [0.72, 0.95], [0.1, 0.85], [-0.06, 0.3]].map(([p, q]) => [p * L * k, q * h * k]); s.extrude([x, y, z], llama(1), 0.035, { color: '#ff8a1f', emit: 0.25 }, { rot: [0, 90, 0], bone: 'root', mirror: true, bevel: 0.004 }).extrude([x + 0.012, y, z], llama(0.62), 0.035, { color: '#ffd84a', emit: 0.35 }, { rot: [0, 90, 0], bone: 'root', mirror: true, bevel: 0.004 }); }
+  }
+  return s;
+}
+
 /** Varias figuras juntas en una sola escultura, cada una a su tamaño: [{ ...pedido, cantidad, tam }] */
 export function ensemble(list) {
   const all = list.flatMap((q) => copies(q, Math.max(1, Math.min(6, Math.round(q.cantidad || 1))))).slice(0, 8); if (all.length === 1) return compose(all[0]);
-  const figs = all.map((q) => { const spec = compose(q), b = sketch(spec).bounds, h = statureOf(q) ** 0.62 * (q.tam || 1), k = h / Math.max(b.size[1], 0.5 * Math.max(b.size[0], b.size[2])); return { spec, b, k, w: Math.max(b.size[0], b.size[2] * 0.7) * k }; });
+  const figs = all.map((q) => { const spec = posado(compose(q), q.accion), b = sketch(spec).bounds, h = statureOf(q) ** 0.62 * (q.tam || 1), k = h / Math.max(b.size[1], 0.5 * Math.max(b.size[0], b.size[2])); return { spec, b, k, w: Math.max(b.size[0], b.size[2] * 0.7) * k }; });
   const rows = figs.length > 5 ? [figs.filter((_, i) => i % 2 === 0), figs.filter((_, i) => i % 2)] : [figs], s = new Sculpt([...new Set(all.map((q) => q.nombre || get(q.id).name))].join(' y '), { rig: 'objeto', res: 60 });
   rows.forEach((row, r) => { let x = -row.reduce((a, f) => a + f.w * 1.04, 0) / 2 + (r ? 0.3 : 0); for (const f of row) { s.use(f.spec, { at: [x + f.w * 0.52 - f.b.center[0] * f.k, -f.b.lo[1] * f.k, -r * 0.9], scale: f.k }); x += f.w * 1.04; } });
   s.view = { yaw: 14, pitch: 12 }; return s;
@@ -257,14 +303,15 @@ export function ensemble(list) {
 const TUCK = { 'pata1.L': { r: [-80, 0, 0] }, 'pata1.R': { r: [-80, 0, 0] }, 'pata2.L': { r: [76, 0, 0] }, 'pata2.R': { r: [76, 0, 0] } }; // el bichito se sienta con las patitas recogidas
 
 // Sube una figura encima de otra
-function ride(rider, mount, id) {
+function ride(rider, mount, id, postura) {
   const up = sketch(mount).bounds; let lying = false;
   if (['arma', 'objeto'].includes(get(id).category) && up.size[1] > 2.4 * Math.max(up.size[0], up.size[2])) { const flat = new Sculpt(mount.name, { rig: 'flotante', res: mount.res }); flat.use(mount, { rot: [-90, 0, 0], at: [0, 0.34, up.center[1]] }); mount = flat; lying = true; } // la escoba se monta tumbada
-  const m = sketch(mount), r = sketch(rider), o = SEAT[id] || {}, mb = m.bounds, rb = r.bounds, animal = mount.anchors.lomo && !['vehiculo', 'lugar', 'mueble'].includes(get(id).category);
-  const k = (o.k ?? (animal ? 0.72 : 0.6)) * Math.min(1.25, Math.max(mb.size[2], mb.size[0], 0.8) / 1.5) * (1.45 / Math.max(0.6, rb.size[1], rider.rig === 'bichito' ? 1.65 : 0)); // el bichito es más ancho que alto
-  const x = 0, z = animal ? mount.anchors.lomo.at[2] : mb.center[2] * 0.6;
+  if (postura === 'lie' && rider.bones.some((b) => b.name === 'pierna.L')) { const t = posado(rider, 'lie'); let q = t; if (up.size[0] > up.size[2]) { q = new Sculpt(rider.name, { rig: 'objeto', res: rider.res }); q.use(t, { rot: [0, 90, 0] }); } q.anchors ||= {}; const f = ride(q, mount, id, 'tumbado'); f.view = { yaw: 30, pitch: 22 }; return f; }
+  const m = sketch(mount), r = sketch(rider), o = postura === 'tumbado' ? { k: 0.95 } : postura === 'encima' ? { k: 0.62 } : SEAT[id] || {}, mb = m.bounds, rb = r.bounds, animal = mount.anchors.lomo && !['vehiculo', 'lugar', 'mueble'].includes(get(id).category);
+  const k = (o.k ?? (animal ? 0.72 : 0.6)) * Math.min(1.25, Math.max(mb.size[2], mb.size[0], 0.8) / 1.5) * (1.45 / Math.max(0.6, postura === 'tumbado' ? Math.max(...rb.size) : rb.size[1], rider.rig === 'bichito' ? 1.65 : 0)); // el bichito es más ancho que alto
+  const x = 0, z = animal ? mount.anchors.lomo.at[2] : mb.center[2] * 0.6 + (get(id).category === 'mueble' && o.sit ? mb.size[2] * 0.12 : 0);
   const seat = o.y ?? (animal ? mount.anchors.lomo.at[1] : surfaceAt(m, 1, x, z)), top = seat > -1e9 ? seat : mb.hi[1];
-  const stub = rider.rig === 'bichito', sit = (o.sit || animal) && (stub || rider.bones.some((b) => b.name === 'pierna.L')), sink = stub ? 0.16 : (o.sink ?? (sit ? 0.3 : 0)) * rb.size[1] * (sit && !animal ? 0.9 : sit ? 0.95 : 1);
+  const stub = rider.rig === 'bichito', sit = !['encima', 'tumbado'].includes(postura) && (o.sit || animal || (postura === 'sit' && !lying)) && (stub || rider.bones.some((b) => b.name === 'pierna.L')), sink = stub ? 0.16 : (o.sink ?? (sit ? 0.3 : 0)) * rb.size[1] * (sit && !animal ? 0.9 : sit ? 0.95 : 1);
   const s = new Sculpt(rider.name, { rig: mount.rig, res: mount.res });
   s.bones = mount.bones.map((b) => ({ ...b })); s.materials = mount.materials; s.parts = mount.parts; s.eyes = mount.eyes; s.lines = mount.lines; s.groups = mount.groups; s.lights = mount.lights;
   s.use(rider, { at: [x - rb.center[0] * k, top - (rb.lo[1] + sink) * k, z], scale: k, bone: s.bones.some((b) => b.name === 'torso') ? 'torso' : undefined, rot: o.side ? [0, 62, 0] : [0, 0, 0], detail: 1, ...(sit ? { pose: stub ? TUCK : SIT } : {}) });

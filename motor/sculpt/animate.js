@@ -1,6 +1,7 @@
 // Animaciones por tipo de esqueleto. Cada una es una función del tiempo (0..1, en bucle) que
 // devuelve la postura de los huesos. Sirven para los sprites, los GIF y el GLB.
 import { TAU } from '../core/math.js';
+import { poseModel } from './sculpt.js';
 
 const S = (t, k = 1, phase = 0) => Math.sin(TAU * (t * k + phase));
 const up = (x) => Math.max(0, x);
@@ -179,19 +180,42 @@ const vehicle = {
 };
 vehicle.fly = (t) => ({ root: { t: [0, 0.1 + 0.06 * S(t), 0], r: [-3, 0, 3 * S(t, 1, 0.2)] }, helice: { r: [0, 0, 720 * t] }, ...rotors(t) });
 
+// ---- posturas: «sentado», «saludando», «de rodillas»… Se respira un poco, pero no se sale del sitio
+const alza = (z, x = 0) => ({ r: [x, 0, z] });
+Object.assign(biped, {
+  wave: (t) => ({ ...biped.idle(t), cabeza: { r: [0, 0, 5 + 2 * S(t)] }, 'brazo.L': alza(94 + 8 * S(t, 2)), 'codo.L': { r: [0, 0, 10 + 24 * S(t, 2, 0.1)] } }),
+  cheer: (t) => ({ ...biped.idle(t), root: { t: [0, 0.03 * Math.abs(S(t)), 0] }, cabeza: { r: [-8, 0, 0] }, 'brazo.L': alza(100 + 7 * S(t, 2)), 'brazo.R': alza(-100 - 7 * S(t, 2)) }),
+  point: (t) => ({ ...biped.idle(t), 'brazo.L': { r: [-14, 0, 58 + 2 * S(t)] }, 'codo.L': { r: [-30, 0, 24] }, cabeza: { r: [0, 14, 0] } }),
+  think: (t) => ({ ...biped.idle(t), cabeza: { r: [5, -8, 7 + 1.5 * S(t)] }, 'brazo.L': { r: [-50, 0, -6] }, 'codo.L': { r: [-92 + 2 * S(t), 0, -34] } }),
+  sit: (t) => ({ torso: { t: [0, 0.01 * S(t), 0], r: [-3, 0, 0] }, cabeza: { r: [2 + 1.5 * S(t, 1, -0.1), 0, 0] }, 'pierna.L': { r: [-86, 12, 0] }, 'pierna.R': { r: [-86, -12, 0] }, 'rodilla.L': { r: [14, 0, 0] }, 'rodilla.R': { r: [14, 0, 0] }, 'brazo.L': { r: [-24, 0, 8] }, 'brazo.R': { r: [-24, 0, -8] }, capa: { r: [8, 0, 0] } }),
+  kneel: (t) => ({ torso: { t: [0, 0.01 * S(t), 0], r: [4, 0, 0] }, cabeza: { r: [4 + S(t), 0, 0] }, 'pierna.L': { r: [-84, 0, 0] }, 'rodilla.L': { r: [84, 0, 0] }, 'pierna.R': { r: [8, 0, 0] }, 'rodilla.R': { r: [84, 0, 0] }, 'brazo.L': { r: [-42, 0, 4] } }),
+  lie: (t) => ({ root: { r: [-90, 0, 0] }, torso: { s: [1, 1, 1 + 0.03 * S(t)] }, 'brazo.L': alza(24), 'brazo.R': alza(-24), 'pierna.L': { r: [0, 0, 7] }, 'pierna.R': { r: [0, 0, -7] } }),
+  kick: (t) => { const w = t < 0.4 ? -ease(t / 0.4) : t < 0.55 ? -1 + 2 * ease((t - 0.4) / 0.15) : 1 - ease((t - 0.55) / 0.45); return { root: { r: [-7 * up(w), 0, 0] }, torso: { r: [-6 * w, 16 * w, 0] }, 'pierna.R': { r: [-70 * up(w) + 40 * up(-w), 0, 0] }, 'rodilla.R': { r: [58 * up(-w) + 8 * up(w), 0, 0] }, 'pierna.L': { r: [6 * w, 0, 0] }, 'brazo.L': { r: [-46 * w, 0, 34] }, 'brazo.R': { r: [40 * w, 0, -34] } }; },
+});
+Object.assign(quad, {
+  sit: (t) => ({ root: { r: [-27, 0, 0] }, cabeza: { r: [21 + 2 * S(t), 0, 0] }, 'pataD.L': { r: [25, 0, 0] }, 'pataD.R': { r: [25, 0, 0] }, 'pataT.L': { r: [-52, 0, 6] }, 'pataT.R': { r: [-52, 0, -6] }, 'corvaT.L': { r: [18, 0, 0] }, 'corvaT.R': { r: [18, 0, 0] }, ...chain(TAIL, (i) => [i ? 4 : 18, 12 * S(t, 1, -0.13 * i), 0]) }),
+  lie: (t) => ({ torso: { s: [1 + 0.015 * S(t), 1 + 0.02 * S(t), 1] }, cabeza: { r: [6 + S(t), 0, 0] }, 'pataD.L': { r: [-78, 0, 0] }, 'pataD.R': { r: [-78, 0, 0] }, 'pataT.L': { r: [-74, 10, 0] }, 'pataT.R': { r: [-74, -10, 0] }, ...chain(TAIL, (i) => [2, 14 + 6 * S(t, 1, -0.1 * i), 0]) }),
+});
+/** Las que se miran quietas: con una imagen basta */
+export const QUIETAS = new Set(['cheer', 'point', 'think', 'sit', 'kneel', 'lie']);
+/** El momento de cada movimiento que mejor se entiende en una imagen quieta */
+export const MOMENTO = { walk: 0.12, run: 0.15, attack: 0.5, jump: 0.45, fly: 0.2, dance: 0.3, swim: 0.2, kick: 0.55, wave: 0.12 };
+/** Cuánto hay que subir (o bajar) una figura para que siga tocando el suelo en esa postura */
+export function alSuelo(model, pose) { const { pos } = poseModel(model, pose); let y = Infinity; for (let i = 1; i < pos.length; i += 3) if (pos[i] < y) y = pos[i]; return y < 1e9 ? model.bounds.lo[1] - y : 0; }
+
 export const RIGS = { bipedo: biped, cuadrupedo: quad, bichito: critter, ave: bird, pez: fish, gota: blob, flotante: floaty, serpiente: snake, objeto: object, planta: plant, vehiculo: vehicle };
 
 export const ANIM_INFO = {
   idle: { frames: 6, ms: 150 }, walk: { frames: 8, ms: 90 }, run: { frames: 8, ms: 65 }, attack: { frames: 8, ms: 70 }, jump: { frames: 10, ms: 75 },
-  fly: { frames: 8, ms: 70 }, swim: { frames: 8, ms: 90 }, dance: { frames: 12, ms: 80 }, shake: { frames: 8, ms: 60 }, spin: { frames: 16, ms: 80 },
+  fly: { frames: 8, ms: 70 }, swim: { frames: 8, ms: 90 }, dance: { frames: 12, ms: 80 }, shake: { frames: 8, ms: 60 }, spin: { frames: 16, ms: 80 }, wave: { frames: 10, ms: 90 }, kick: { frames: 10, ms: 70 }, ...Object.fromEntries([...QUIETAS].map((k) => [k, { frames: 6, ms: 150 }])),
 };
-export const animationsOf = (rig) => [...Object.keys(RIGS[rig] || object), 'spin'];
+export const animationsOf = (rig) => [...Object.keys(RIGS[rig] || object).filter((k) => !QUIETAS.has(k)), 'spin'];
 
 // La pedida, o la más parecida que tenga ese esqueleto
 export function resolveAnimation(rig, name) {
   const set = RIGS[rig] || object;
   if (name === 'spin' || set[name]) return name;
-  const alt = { run: ['walk', 'fly', 'swim'], walk: ['fly', 'swim'], fly: ['jump', 'idle'], swim: ['walk'], jump: ['fly', 'dance'], attack: ['jump', 'shake'], dance: ['idle'] }[name] || [];
+  const alt = { run: ['walk', 'fly', 'swim'], walk: ['fly', 'swim'], fly: ['jump', 'idle'], swim: ['walk'], jump: ['fly', 'dance'], attack: ['jump', 'shake'], dance: ['idle'], wave: ['dance'], cheer: ['jump'], kick: ['attack', 'jump'] }[name] || [];
   return alt.find((a) => set[a]) || 'idle';
 }
 export function poseAt(rig, name, t) {

@@ -190,7 +190,7 @@ function drumLine(style, { energy, bars, beats, rng, last, first }) {
 /**
  * Compone sin renderizar. opciones: { style, seconds, exact, seed, key, mode, bpm, loop, mood, instrument }
  */
-export function composeSong({ style = 'aventura', seconds = 40, exact = false, seed = 1, key = null, mode = null, bpm = null, loop = false, mood = null, instrument = null, drums = true } = {}) {
+export function composeSong({ style = 'aventura', seconds = 40, exact = false, seed = 1, key = null, mode = null, bpm = null, loop = false, mood = null, instrument = null, drums = true, punch = 1, ambience = null } = {}) {
   const st = STYLES[style]; if (!st) throw new Error('Estilo musical desconocido: ' + style);
   const rng = new Rng(`musica:${style}:${seed}`), beats = st.beats || 4;
   let modes = st.modes; const bright = Object.fromEntries(Object.entries(modes).filter(([m]) => !isMinor(m))), dark = Object.fromEntries(Object.entries(modes).filter(([m]) => isMinor(m)));
@@ -226,7 +226,7 @@ export function composeSong({ style = 'aventura', seconds = 40, exact = false, s
       const t = track(layer.id, layer.voice, layer); if (t.notes !== undefined && !Array.isArray(t.notes)) t.notes = [];
       for (const n of notes) { if (sec.end && n.t > (sec.bars - 1) * beats + 0.01) continue; if (sec.end && n.t >= (sec.bars - 1) * beats - 1e-6) n.d = beats; t.notes.push({ ...n, t: n.t + off }); }
     }
-    if (st.drums && drums) { const t = track('batería', null, { drum: true, gain: st.dg || 0.8, rev: st.gated ? 0.16 : 0.07 }); for (const n of drumLine(st, { energy: sec.energy, bars: sec.bars, beats, rng: r.fork('bateria'), last: sec.end, first: si > 0 })) { if (sec.end && n.t > (sec.bars - 1) * beats + 0.01) continue; t.notes.push({ ...n, t: n.t + off }); } }
+    if (st.drums && drums) { const t = track('batería', null, { drum: true, gain: (st.dg || 0.8) * punch, rev: st.gated ? 0.16 : 0.07 }); for (const n of drumLine(st, { energy: sec.energy, bars: sec.bars, beats, rng: r.fork('bateria'), last: sec.end, first: si > 0 })) { if (sec.end && n.t > (sec.bars - 1) * beats + 0.01) continue; t.notes.push({ ...n, t: n.t + off }); } }
     sec.start = bar; bar += sec.bars;
   });
 
@@ -240,10 +240,17 @@ export function composeSong({ style = 'aventura', seconds = 40, exact = false, s
     n.s += (h * rng.gauss() * 0.0045 * tempo) / 60; if (n.s < 0) n.s = 0; if (h && !t.drum) n.v = clamp(n.v * (1 + rng.gauss() * 0.03 * h), 0.1, 1);
   }
   const text = { key: NOTE_NAMES[root], mode: MODE_NAMES[m] };
-  return { style, styleName: st.name, seed, bpm: tempo, beats, bars, key: root, mode: m, tonality: `${text.key} ${text.mode}`, loop, seconds: bars * barTime, sections: sections.map(({ name, bars: b, energy, start }) => ({ name, bars: b, energy, start })), progression: book.A, tracks: list };
+  return { style, styleName: st.name, seed, bpm: tempo, beats, bars, key: root, mode: m, tonality: `${text.key} ${text.mode}`, loop, seconds: bars * barTime, sections: sections.map(({ name, bars: b, energy, start }) => ({ name, bars: b, energy, start })), progression: book.A, tracks: list, ...(ambience ? { ambience } : {}) };
 }
 
 // ------------------------------------------------------------ render
+
+// Lo que se oye detrás: lluvia, olas, viento o una hoguera, muy bajito para que mande la música
+function fondo(L, R, que, r) {
+  const N = L.length, w = { lluvia: 0.06, tormenta: 0.075, olas: 0.09, viento: 0.08, fuego: 0.03 }[que] || 0.06, lp = [0, 0], hp = [0, 0], a = { lluvia: 0.42, tormenta: 0.36, olas: 0.1, viento: 0.035, fuego: 0.05 }[que] || 0.3, gotas = { lluvia: 26, tormenta: 34, fuego: 9 }[que] || 0;
+  for (let i = 0; i < N; i++) { const t = i / RATE, g = que === 'olas' ? 0.35 + 0.65 * Math.max(0, Math.sin(t * 0.75)) ** 2 : que === 'viento' ? 0.55 + 0.45 * Math.sin(t * 0.5) * Math.sin(t * 0.17 + 1) : 1, z = w * g * (que === 'viento' ? 3.4 : que === 'olas' ? 1.7 : 1); for (let k = 0; k < 2; k++) { lp[k] += (r.next() * 2 - 1 - lp[k]) * a; hp[k] += (lp[k] - hp[k]) * 0.02; (k ? R : L)[i] += (lp[k] - hp[k]) * z; } }
+  for (let j = 0, n = Math.round((N / RATE) * gotas); j < n && N > 2000; j++) { const at = r.int(0, N - 1200), p = r.next(), f = que === 'fuego' ? r.range(900, 2600) : r.range(1800, 5200), v = w * r.range(0.15, 0.55), len = que === 'fuego' ? 240 : 520; for (let i = 0; i < len; i++) { const s = Math.sin((i * f * Math.PI * 2) / RATE) * Math.exp(-i / (len * 0.2)) * v; L[at + i] += s * p; R[at + i] += s * (1 - p); } }
+}
 
 export function renderSong(song, { onProgress = null } = {}) {
   const st = STYLES[song.style], beat = 60 / song.bpm, body = song.bars * song.beats * beat, tail = song.loop ? 3 : 2.8, N = secs(body + tail);
@@ -265,6 +272,7 @@ export function renderSong(song, { onProgress = null } = {}) {
     onProgress?.((ti + 1) / (song.tracks.length + 2));
   });
   const [rl, rr] = reverb(send, { size: st.room || 0.75, damp: 0.35 }), wet = 2.6 * (st.wet ?? 0.8); for (let i = 0; i < N; i++) { L[i] += rl[i] * wet; R[i] += rr[i] * wet; }
+  if (song.ambience) fondo(L, R, song.ambience, rng.fork('fondo'));
   if (st.vinyl) { const r = rng.fork('vinilo'); let lp = 0; for (let i = 0; i < N; i++) { lp += (r.next() - 0.5 - lp) * 0.2; const crack = r.next() < 0.00011 ? (r.next() - 0.5) * 0.35 : 0, v = (lp * 0.02 + crack) * st.vinyl; L[i] += v; R[i] += v * 0.9; } }
   if (st.scrape) { const r = rng.fork('roces'), k = Math.max(1, Math.round(body / 14)); for (let j = 0; j < k; j++) { const b = new Float32Array(secs(2.6)); playNote(b, 0, r.int(74, 92), 2, 0.5, { wave: 'saw', voices: 3, det: 0.9, a: 1.2, d: 0.2, s: 0.8, r: 0.5, lp: 2600, vib: 1.4, gain: 0.3 }, r); const at = secs(r.range(3, Math.max(4, body - 4))), p = r.range(0.2, 0.8); for (let i = 0; i < b.length && at + i < N; i++) { L[at + i] += b[i] * st.scrape * 0.22 * p; R[at + i] += b[i] * st.scrape * 0.22 * (1 - p); } } }
   if (st.warm) { filter(L, st.warm, 'low', 0.6); filter(R, st.warm, 'low', 0.6); }

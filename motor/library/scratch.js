@@ -48,7 +48,7 @@ export function limpiaPersona(q = {}) {
   o.arriba.color ||= o.arriba.tipo === 'bata' ? '#fbfbf8' : ella ? '#ff8fb4' : '#f2a53d'; o.abajo.color ||= ['traje', 'heroe'].includes(o.arriba.tipo) ? o.arriba.color : '#4a6fb8'; o.pies.color ||= '#d8403a';
   o.pecho = una(PERSONA.pecho, q.pecho, 'no'); if (q.texto !== undefined && q.texto !== null && String(q.texto).trim()) { o.pecho = 'texto'; o.texto = String(q.texto).trim().slice(0, 4); } if (o.pecho === 'texto' && !o.texto) o.pecho = 'no';
   for (const k of ['pecas', 'mofletes', 'pestanas', 'cinturon', 'nariz']) if (typeof q[k] === 'boolean') o[k] = q[k]; else if (k === 'cinturon' && hexOk(q[k])) o[k] = q[k];
-  o.mofletes ??= true; o.pestanas ??= ella; o.gorro = !!q.gorro; o.nombre = typeof q.nombre === 'string' ? q.nombre : null; return o;
+  for (const k of ['cabezon', 'narizLarga', 'rota', 'pataPalo']) if (q[k] === true) o[k] = true; o.mofletes ??= true; o.pestanas ??= ella; o.gorro = !!q.gorro; o.nombre = typeof q.nombre === 'string' ? q.nombre : null; return o;
 }
 
 // ---------------------------------------------------------------- telas
@@ -127,7 +127,7 @@ function rostro(s, o) {
   }
   if (o.mofletes) { const k = o.edad === 'bebe' ? 1.25 : 1; s.ball([0.205, 1.0, 0.262], [0.045 * k, 0.025 * k, 0.02], shiftHex(o.piel, { light: -0.05, hue: -22, chroma: 1.5 }), { mirror: true }); }
   if (o.pecas) for (const [x, y] of [[0.13, 1.024], [0.172, 1.036], [0.214, 1.028], [0.152, 1.0], [0.194, 1.006]]) s.ball([x, y, z(x, y)], [0.0105, 0.0105, 0.006], shiftHex(o.piel, { light: -0.17, chroma: 1.35, hue: -6 }), { mirror: true });
-  if (o.nariz) s.ball([0, 1.035, 0.334], [0.026, 0.022, 0.024], shiftHex(o.piel, { light: -0.04, chroma: 1.25, hue: -10 }));
+  if (o.narizLarga) s.limb([[0, 1.06, 0.31, 0.034], [0, 1.03, 0.44, 0.03], [0, 1.0, 0.53, 0.012]], shiftHex(o.piel, { light: -0.03, chroma: 1.2, hue: -10 })); else if (o.nariz) s.ball([0, 1.035, 0.334], [0.026, 0.022, 0.024], shiftHex(o.piel, { light: -0.04, chroma: 1.25, hue: -10 }));
   if (o.pestanas && ['normal', 'grandes'].includes(o.mirada)) { const g = o.mirada === 'grandes'; for (const [x, y, d] of [[g ? 0.205 : 0.176, g ? 1.18 : 1.168, 0.03], [g ? 0.218 : 0.186, g ? 1.15 : 1.142, 0.034]]) s.line([[x, y, g ? 0.292 : 0.312], [x + d, y + 0.024, g ? 0.272 : 0.296]], 0.009, tinta, { mirror: true }); }
   if (o.edad !== 'bebe') { const c = o.edad === 'mayor' ? pale(o.pelo, 0) : dark(o.pelo, 0.02), up = o.mirada === 'grandes' ? 0.022 : 0, [a, b] = o.boca === 'enfado' ? [1.19, 1.235] : o.boca === 'triste' ? [1.232, 1.203] : o.boca === 'sorpresa' ? [1.235, 1.245] : [1.215, 1.225]; s.line([[0.07, a + up, 0.316 - up * 0.4], [0.18, b + up, 0.285 - up * 0.4]], o.quien === 'chica' ? 0.0105 : 0.0135, c, { mirror: true }); }
   if (o.edad === 'mayor') s.line([[0.1, 1.012, z(0.1, 1.012)], [0.155, 1.006, z(0.155, 1.006)]], 0.006, shiftHex(o.piel, { light: -0.1 }), { mirror: true });
@@ -179,7 +179,8 @@ export function persona(q = {}) {
   if (P.tipo === 'zapatos' && nu) s.limb([[0.112, 0.18, 0, 0.074], [0.112, 0.11, 0, 0.076]], '#fdfaf2', { bone: 'rodilla.L', mirror: true, blend: 0.01 });
   if (P.tipo === 'sandalias') { s.paint('ball', { at: pie, size: tam.map((v) => v * 1.3), bone: 'rodilla.L', mirror: true }, 'piel').paint('box', { at: [0.115, 0.0, 0.045], size: [0.4, 0.06, 0.5], bone: 'rodilla.L', mirror: true }, 'bota').paint('box', { at: [0.115, 0.1, 0.1], size: [0.4, 0.2, 0.05], bone: 'rodilla.L', mirror: true }, 'bota'); }
   if (sinManga) { s.paint('box', { at: [0, 0.82, 0], size: [0.7, 0.2, 0.7], bone: 'torso' }, 'piel'); }
-  s.cut('box', { at: [0, -0.5, 0], size: [3, 1, 3] }, 'bota').hard();
+  s.cut('box', { at: [0, -0.5, 0], size: [3, 1, 3] }, 'bota'); if (o.pataPalo) s.cut('box', { at: [-0.12, 0.04, 0.04], size: [0.225, 0.34, 0.5] }, 'pantalon'); s.hard();
+  if (o.pataPalo) s.cyl([-0.112, 0.12, 0.0], 0.034, 0.24, 'madera', { bone: 'rodilla.R', mirror: false }).torus([-0.112, 0.205, 0], 0.066, 0.018, '#5a3a2c', { rot: [90, 0, 0], bone: 'rodilla.R', mirror: false }); // la pata de palo, en su sitio
   if (sinManga) s.tube([[0.085, 0.715, 0.13, 0.024], [0.095, 0.79, 0.075, 0.026], [0.095, 0.79, -0.05, 0.026], [0.085, 0.715, -0.12, 0.024]], 'ropa', { bone: 'torso', mirror: true });
   if (P.tipo === 'zapatillas') s.line([[0.075, 0.125, 0.105], [0.155, 0.125, 0.105]], 0.009, claro(P.color) ? '#8b8f9a' : '#fbf7ef', { bone: 'rodilla.L', mirror: true });
   // Cabeza
@@ -187,7 +188,7 @@ export function persona(q = {}) {
   const mano = { bone: 'codo.R', size: 0.86, rot: [18, 0, 12] };
   s.anchor('cabeza', [0, 1.4, 0], { bone: 'cabeza', size: 0.93, rot: [-4, 0, 0] }).anchor('cara', [0, 1.1, 0.29], { bone: 'cabeza', size: 0.86 }).anchor('cuello', [0, 0.8, 0], { bone: 'torso', size: 0.86 }).anchor('lomo', [0, 0.76, -0.12 - g], { bone: 'torso', size: 1 }).anchor('mano', [-0.345, 0.46, 0.15], mano).anchor('mano2', [0.345, 0.47, 0.2], { bone: 'codo.L', size: 0.72 });
   vestir(s, o, g, camisa, bajo); rostro(s, o); peinar(s, o.peinado, { gorro: o.gorro, goma: A.color2 || (claro(A.color) ? '#ff6f91' : A.color) });
-  const [pi, to, ca, an] = TALLA[o.edad], [k1, k2] = { normal: [1, 1], alto: [1.36, 1.16], bajo: [0.68, 0.84] }[o.estatura]; crecer(s, [pi * k1, to * k2, ca, an]); return s;
+  const [pi, to, ca, an] = TALLA[o.edad], [k1, k2] = { normal: [1, 1], alto: [1.36, 1.16], bajo: [0.68, 0.84] }[o.estatura]; crecer(s, [pi * k1, to * k2, ca * (o.cabezon ? 1.34 : 1), an]); return s;
 }
 const NOMBRES = { chico: { bebe: 'bebé', nino: 'niño', joven: 'chico joven', adulto: 'hombre', mayor: 'abuelo' }, chica: { bebe: 'bebé', nino: 'niña', joven: 'chica joven', adulto: 'mujer', mayor: 'abuela' } };
 
@@ -224,7 +225,9 @@ function vestir(s, o, g, camisa, bajo) {
     default:
   }
   if (o.cinturon && !['vestido', 'peto', 'heroe', 'tunica', 'kimono'].includes(T)) s.torus([0, 0.5, 0], 0.168 + g, 0.032, o.cinturon === true ? '#5a3a2c' : o.cinturon, { rot: [90, 0, 0], squash: 1.2, ...t }).box([0, 0.5, 0.168 + g], [0.09, 0.075, 0.03], 'oro', { round: 0.012, ...t });
-  const frente = { traje: 0.222, bata: 0.21, abrigo: 0.21, chaqueta: 0.21, chaleco: 0.21, armadura: 0.2, tunica: 0.165, peto: 0.162 }[T]; return emblema(s, o, frente ? frente + g : zf);
+  const frente = { traje: 0.222, bata: 0.21, abrigo: 0.21, chaqueta: 0.21, chaleco: 0.21, armadura: 0.2, tunica: 0.165, peto: 0.162 }[T], delante = frente ? frente + g : zf;
+  if (o.rota) for (const [x, y, w, k] of [[0.075, 0.56, 0.075, 12], [-0.08, 0.68, 0.06, -9]]) { const z = delante - 0.004; s.box([x, y, z], [w, w * 0.9, 0.03], claro(A.color) ? dark(A.color, 0.2) : pale(A.color, 0.14), { round: 0.008, rot: [0, x * 160, k], ...t }); for (const q of [-1, 1]) s.line([[x + q * w * 0.5 - 0.012, y, z + 0.016], [x + q * w * 0.5 + 0.012, y, z + 0.014]], 0.006, '#3a2f3d', t); } // remiendos
+  return emblema(s, o, delante);
 }
 
 // ---------------------------------------------------------------- crecer: el mismo cuerpo, con las proporciones de cada edad

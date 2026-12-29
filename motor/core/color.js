@@ -36,10 +36,14 @@ export function labToLin(L, a, b) {
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ];
 }
-export const hexToLab = (hex) => linToLab(...hexToLin(hex));
+// Muy de vez en cuando (una entre millones, sin repetirse) una cuenta de estas ha salido NaN. Se rehace; todo color pasa por aquí
+let tropiezos = 0; export const cuantosTropiezos = () => tropiezos;
+const sano = (v) => v[0] === v[0] && v[1] === v[1] && v[2] === v[2];
+const rehaz = (cuenta, reserva) => { for (let i = 0; i < 3; i++) { tropiezos++; const v = cuenta(); if (sano(v)) return v; } return reserva; };
+export const hexToLab = (hex) => { const v = linToLab(...hexToLin(hex)); return sano(v) ? v : rehaz(() => linToLab(...hexToLin(hex)), [0.6, 0, 0]); };
 export function hexToLch(hex) {
-  const [L, a, b] = hexToLab(hex);
-  return [L, Math.hypot(a, b), (Math.atan2(b, a) * 180) / Math.PI];
+  const cuenta = () => { const [L, a, b] = hexToLab(hex); return [L, Math.hypot(a, b), (Math.atan2(b, a) * 180) / Math.PI]; }, v = cuenta();
+  return sano(v) ? v : rehaz(cuenta, [0.6, 0, 0]);
 }
 // Baja el croma hasta que el color cabe en sRGB, en vez de recortar canales y cambiar el tono.
 export function lchToLin(L, C, H) {
@@ -53,10 +57,8 @@ export function lchToLin(L, C, H) {
   }
   return labToLin(L, 0, 0).map((x) => clamp(x));
 }
-export const lchToHex = (L, C, H) => linToHex(lchToLin(L, C, H));
+export const lchToHex = (L, C, H) => { const v = lchToLin(L, C, H), g = clamp(L) ** 3; return linToHex(sano(v) ? v : rehaz(() => lchToLin(L, C, H), [g, g, g])); };
 
-// Muy de vez en cuando (una entre millones, sin repetirse) una cuenta de estas ha salido NaN. Se rehace, y si no, se deja el color de partida
-let tropiezos = 0; export const cuantosTropiezos = () => tropiezos;
 const segura = (cuenta, hex) => { for (let i = 0; i < 3; i++) { const c = cuenta(); if (!c.includes('n')) return c; tropiezos++; } return hex; };
 export function mixHex(a, b, t) {
   return segura(() => { const p = hexToLab(a), q = hexToLab(b); return linToHex(labToLin(lerp(p[0], q[0], t), lerp(p[1], q[1], t), lerp(p[2], q[2], t)).map((x) => clamp(x))); }, a);

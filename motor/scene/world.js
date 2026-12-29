@@ -62,7 +62,7 @@ export function buildWorld(req = {}) {
   const eye = Math.max(0.5, ((foot * H - horizon) * D) / f), rel = clamp((big / 1.65) ** -0.4, 0.62, 1.16), k = D / 6; // k: escala de distancias del decorado
 
   const side = req.sol === 'derecha' ? 1 : req.sol === 'izquierda' ? -1 : rng.sign(), half = (d) => ((W / 2) / f) * d;
-  const w = { place: placeId, name: place.name, seed, W, H, f, horizon, eye, D, k, rel, side, room, hourId, hour, weatherId, weather, def: place, rng, noise, items: [], cast, dark: !!hour.dark && !place.bright, half };
+  const w = { place: placeId, name: place.name, seed, W, H, f, horizon, eye, D, k, rel, side, room, hourId, hour, weatherId, weather, def: place, rng, noise, items: [], cast, dark: !!hour.dark && !place.bright, half, luna: !!req.luna && !!hour.dark };
 
   // ---- cielo
   let sky = place.sky && (!req.hora || req.hora === place.hour || hourId === 'dia') ? place.sky : hour.sky; if (weather.mix) sky = sky.map((c) => mixHex(c, hour.dark ? mixHex(weather.mix[0], '#0a1030', 0.72) : weather.mix[0], weather.mix[1]));
@@ -109,6 +109,7 @@ export function buildWorld(req = {}) {
     w.items.push({ role: 'mueble', req: { id, ...(color ? { color } : {}) }, id, h, x, y: up * k * clamp(rel, 0.85, 1.15), d: d - (up ? 0.05 * k : 0), turn: u * -14, phase: 0 });
   } else for (const [ids, count, d0, d1, o] of place.scatter || []) {
     if (n && cast.some((c) => ids.length === 1 && c.id === ids[0]) && count === 1) continue; // ya es protagonista
+    if (w.luna && ids[0] === 'isla') continue; // que nada tape la luna
     const many = Math.round(count * (W / 320) ** 0.5 * (o.side === undefined ? 0.8 : 1)); let last = 0;
     for (let i = 0; i < Math.max(count ? 1 : 0, many); i++) {
       const id = rng.pick(ids), size = sceneSize(id, get(id).category) * (o.scale || 1) * rng.range(0.82, 1.2) * rel * k, small = size < 1.3 * k; let ok = null;

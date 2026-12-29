@@ -30,7 +30,8 @@ export const isEnglish = (toks) => {
   for (let i = 0; i < toks.length; i++) { const m = toks[i].sep ? null : longest(toks, i, ['concept']); if (!m) continue; const c = get(m.types.concept), raw = toks.slice(i, i + m.n).map((t) => t.w).join(' '), es = c.es.some((n) => plain(n) === raw), en = c.english.some((n) => plain(n) === raw); e += en && !es; s += es && !en; i += m.n - 1; } return e > s;
 };
 // «gatos», «flores», «cats»: en plural y sin número, son varios
-const isPlural = (raw, c) => /s$/.test(raw) && ![...c.es, ...c.english].some((n) => plain(n) === raw) && singulars(raw).slice(1).some((w) => [...c.es, ...c.english].some((n) => plain(n) === w));
+const suelto = (raw) => raw.split(' ').map((w) => w.replace(/e?s$/, '').replace(/e$/, '')).join(' ');
+const isPlural = (raw, c) => (/s$/.test(raw) && raw.includes(' ') && ![...c.es, ...c.english].some((n) => plain(n) === raw) && [...c.es, ...c.english].some((n) => suelto(plain(n)) === suelto(raw) && plain(n) !== raw)) || /s$/.test(raw) && ![...c.es, ...c.english].some((n) => plain(n) === raw) && singulars(raw).slice(1).some((w) => [...c.es, ...c.english].some((n) => plain(n) === w));
 export const materialsOf = (id) => { try { return Object.keys(make(id).materials || {}); } catch { return []; } };
 const hasPart = (id, part) => { if (part === 'ojos') return true; const m = materialsOf(id); return (PARTS[part]?.[0] || []).some((x) => m.includes(x)); };
 
@@ -48,7 +49,7 @@ export function readVisual(toks, o = {}) {
 }
 function leer(toks, { base = null, explicit = null } = {}) {
   const english = isEnglish(toks), out = { sujetos: base ? structuredClone(base.sujetos || []) : [], kinds: new Set(), ignoradas: [], cambios: 0 };
-  let cur = base ? out.sujetos[0] || null : null, last = cur, link = null, mode = null, part = null, prev = null, idle = null, shade = null, lastColor = null, printing = null, article = false, waiting = null, at = 0, antes = []; const touched = new WeakSet(); let pend = {};
+  let cur = base ? out.sujetos[0] || null : null, last = cur, link = null, mode = null, part = null, prev = null, idle = null, shade = null, lastColor = null, printing = null, article = false, waiting = null, posa = null, at = 0, antes = []; const touched = new WeakSet(); let pend = {};
   const subjects = out.sujetos, mark = () => { out.cambios++; };
 
   // ---- colocar cosas
@@ -62,14 +63,14 @@ function leer(toks, { base = null, explicit = null } = {}) {
   const newSubject = (id) => { const e = sexo(fresh(id)); for (const k of antes.splice(0)) rasgo(toks, k, kindOf(id))?.aplica(e); subjects.push(e); cur = e; last = e; mode = null; idle = null; mark(); if (waiting) { const v = waiting; waiting = null; act(v); last = e; } return e; };
   const act = (v) => { if (v.wear) wear(cur, { id: v.wear }); if (v.ride) { cur.sobre = { id: v.ride }; mark(); } if (v.anim) { out.anim = v.anim; cur.accion = v.anim; } if (v.item && !v.link) hold(cur, { id: v.item }); };
   const wear = (host, e) => { delete e.cantidad; host.llevar = (host.llevar || []).filter((w) => w.id !== e.id); host.llevar.push(e); if (host.quitar) host.quitar = host.quitar.filter((q) => q !== e.id); last = e; mark(); };
-  const hold = (host, e) => { delete e.cantidad; delete e.accion; host.sostener = (host.sostener || []).filter((w) => w.id !== e.id); if (host.sostener.length > 1) host.sostener.shift(); host.sostener.push(e); last = e; mark(); };
+  const hold = (host, e) => { if (host.accion === 'kick' && /^(balon|pelota)/.test(e.id)) e.en = 'pies'; const dos = e.cantidad >= 2 && BEING.has(get(host.id).category); delete e.cantidad; delete e.accion; if (dos) { host.sostener = [{ ...e }, e]; last = e; mark(); return; } host.sostener = (host.sostener || []).filter((w) => w.id !== e.id); if (host.sostener.length > 1) host.sostener.shift(); host.sostener.push(e); last = e; mark(); };
   // «niña pirata», «pirata niña», «un hombre vestido de mago»: una sola persona, con la edad de una y el oficio de otra
   const fusion = (host, id) => { const h = get(host.id), c = get(id); if (h.libre !== 'persona' || c.libre !== 'persona' || (h.oficio && c.oficio)) return false; const de = (b) => ({ ...(b.quien ? { quien: b.quien } : {}), ...(b.edad ? { edad: b.edad } : {}) }); if (c.oficio) { host.opciones = { ...de(h.base), ...(host.opciones || {}) }; if (host.opciones.edad === 'adulto') delete host.opciones.edad; host.id = id; } else opt(host, de(c.base)); last = host; mark(); return true; };
   const costume = (host, id) => { if (fusion(host, id)) return true; const q = get(id).peticion, k = COSTUME[id] || (q && get(id).category === 'personaje' && (q.llevar || q.sostener) ? { llevar: (q.llevar || []).map((w) => w.id), sostener: (q.sostener || []).map((w) => w.id) } : null); if (!k) return false; for (const w of k.llevar || []) wear(host, { id: w }); for (const h of k.sostener || []) hold(host, { id: h }); if (k.color && !host.color) host.color = k.color; if (k.material) host.material ||= k.material; if (k.cara) host.cara ||= k.cara; if (id === 'heroe') for (const w of host.llevar) if (w.id === 'capa') w.color ||= '#d63f34'; last = host; mark(); return true; };
   const flush = () => { if (idle && cur) { hold(cur, { id: idle }); last = cur; } idle = null; };
 
   function addConcept(id, raw = '') {
-    const c = get(id); if (!pend.count && isPlural(raw, c)) pend.count = 3; const being = BEING.has(c.category), thing = THING.has(c.category) || SMALL.has(id), wearable = isWearable(id), via = (base && link === 'y' && !mode ? 'con' : link) || (mode && prev === 'sep' ? mode : null), listed = (link === 'y' || (!link && prev === 'sep')) && mode;
+    const c = get(id); if ((/^viej[oa]s?$/.test(raw) && cur && kindOf(cur.id) !== 'persona' || /^brillantes?$/.test(raw) && cur) && !article && !link) return; if (!pend.count && isPlural(raw, c)) pend.count = 3; const being = BEING.has(c.category), thing = THING.has(c.category) || SMALL.has(id), wearable = isWearable(id), via = (base && link === 'y' && !mode ? 'con' : link) || (mode && prev === 'sep' ? mode : null), listed = (link === 'y' || (!link && prev === 'sep')) && mode;
     const known = base && !['con', 'llevar', 'sostener', 'sobre', 'sin'].includes(link) && find(id); link = null; idle = null;
     if (via === 'sin' || (listed && mode === 'sin')) { drop(id); return; }
     if (known) { last = known.item; if (known.subject) cur = known.item; if (Object.keys(pend).length) { Object.assign(last, pend.color ? { color: pend.color } : {}, pend.material ? { material: pend.material } : {}); pend = {}; } prev = 'concept'; return; }
@@ -78,10 +79,12 @@ function leer(toks, { base = null, explicit = null } = {}) {
     if (!via && wearable && prev !== 'concept' && kindOf(cur.id) === 'persona' && !(base && !touched.has(cur) && prev !== 'look')) { wear(cur, fresh(id)); return; } // «niño, gorra roja, mochila azul»
     if (base && !touched.has(cur) && !via && !listed && prev !== 'concept') { replace(cur, id); return; }
     if (via === 'disfraz') { if (!costume(cur, id)) wearable ? wear(cur, fresh(id)) : newSubject(id); return; }
-    if (via === 'sobre' || via === 'en') { if (cur.id !== id || via === 'sobre') { cur.sobre = fresh(id); delete cur.sobre.cantidad; last = cur.sobre; mark(); } return; }
+    if (via === 'junto') { newSubject(id); return; }
+    if (via === 'en' && c.category === 'lugar' && BEING.has(get(cur.id).category)) { newSubject(id); return; }
+    if (via === 'sobre' || via === 'en') { if (cur.id !== id || via === 'sobre') { cur.sobre = fresh(id); delete cur.sobre.cantidad; if (posa) cur.sobre.postura = posa; posa = null; last = cur.sobre; mark(); } return; }
     if (via === 'llevar') { wearable ? wear(cur, fresh(id)) : hold(cur, fresh(id)); return; }
     if (via === 'sostener' || (listed && mode === 'sostener' && !being)) { hold(cur, fresh(id)); return; }
-    if (via === 'con' || (listed && ['con', 'llevar'].includes(mode))) { const e = pend.count > 2 ? null : 1; if (wearable) { wear(cur, fresh(id)); return; } if (e && thing && c.category !== 'lugar' && get(cur.id).category !== 'lugar') { hold(cur, fresh(id)); return; } newSubject(id).conQuien = true; return; }
+    if (via === 'con' || (listed && ['con', 'llevar'].includes(mode))) { if (c.category === 'arma' && pend.count === 3 && isPlural(raw, c)) pend.count = 2; const e = pend.count > 2 ? null : 1; if ((['isla', 'islaTropical', 'iceberg'].includes(cur.id) || (['tarta', 'magdalena', 'mesa'].includes(cur.id) && thing)) && !being) { hold(cur, fresh(id)); return; } if (wearable) { wear(cur, fresh(id)); return; } if (e && thing && c.category !== 'lugar' && get(cur.id).category !== 'lugar') { hold(cur, fresh(id)); return; } newSubject(id).conQuien = true; return; }
     if (via === 'de') {
       if (FLAVOR[id] && ['comida'].includes(get(cur.id).category)) { cur.color ||= FLAVOR[id]; pend = {}; mark(); return; }
       if (prev === 'kind' || cur.vacio) { newSubject(id); return; } pend = {}; return; // «la casa del gato»: solo da contexto
@@ -124,13 +127,13 @@ function leer(toks, { base = null, explicit = null } = {}) {
     const how = cur && !['sostener', 'sobre', 'disfraz'].includes(link) ? kindOf(cur.id) : null;
     if (english) { const id = nextNoun(toks, i); if (id && id !== toks[i].w) { const k = kindOf(id), r = k && k !== 'animal' && rasgo(toks, i, k); if (r && !(get(id).oficio && ['negro', 'blanco'].includes(r.vale))) { antes.push(i); i += r.n; continue; } } }
     if (how) {
-      const sin = link === 'sin' || (mode === 'sin' && (link === 'y' || (!link && prev === 'sep'))), r = link === 'en' && longest(toks, i, ['body']) ? null : readLook(toks, i, how, { english, link, sin, near: !link || ['y', 'sea', 'de'].includes(link), tiene: (p) => hasPart(cur.id, p) });
+      const sin = link === 'sin' || (mode === 'sin' && (link === 'y' || (!link && prev === 'sep'))), r = link === 'en' && longest(toks, i, ['body']) ? null : readLook(toks, i, how, { english, link, sin, near: (!link || ['y', 'sea', 'de'].includes(link)) && !(last !== cur && (longest(toks, i, ['color']) ? prev !== 'sep' : prev === 'concept' && !link)), tiene: (p) => hasPart(cur.id, p) });
       if (r && !(get(cur.id).oficio && ['negro', 'blanco'].includes(r.vale))) { r.aplica(cur); touched.add(cur); i += r.n; mark(); prev = 'look'; last = cur; if (!sin && link !== 'y') mode = link === 'llevar' ? 'llevar' : 'con'; link = null; part = null; printing = null; lastColor = null; article = false; continue; }
     }
     // «una sirena pelirroja»: aunque no se construya desde cero, se le puede pintar el pelo
     if (cur && last === cur && how !== 'persona' && how !== 'animal' && !link && ['concept', 'color', 'mood', 'look'].includes(prev)) { const r = longest(toks, i, ['pr']), hex = r && { rubio: '#ecc765', pelirrojo: '#c9562c', moreno: '#33252a', castano: '#6e432b', canoso: '#dedae2' }[r.types.pr]; if (hex && get(cur.id).category !== 'animal' && hasPart(cur.id, 'pelo')) { cur.tonos = { ...(cur.tonos || {}), pelo: hex }; i += r.n; prev = 'look'; mark(); continue; } }
     // «un perro con botas rojas»: los animales llevan las botas en las patas
-    if (cur && how !== 'persona' && how !== 'criatura' && !['sostener', 'sobre', 'disfraz', 'sin'].includes(link) && get(cur.id).category === 'animal') { const b = longest(toks, i, ['part']); if (b && /^(botas|guantes)$/.test(b.types.part) && hasPart(cur.id, 'patas')) { cur.tonos = { ...(cur.tonos || {}), patas: pend.color || (b.types.part === 'guantes' ? '#fbf7ef' : '#b5432f') }; pend = {}; part = 'patas'; last = cur; mark(); i += b.n; prev = 'part'; link = null; article = false; continue; } }
+    if (cur && how !== 'persona' && how !== 'criatura' && !['sostener', 'sobre', 'disfraz', 'sin'].includes(link) && get(cur.id).category === 'animal') { const b = longest(toks, i, ['part']); if (b && /^(botas|guantes)$/.test(b.types.part) && hasPart(cur.id, 'patas')) { part = b.types.part === 'guantes' ? (hasPart(cur.id, 'manos') ? 'manos' : 'zarpas') : 'patas'; cur.tonos = { ...(cur.tonos || {}), [part]: pend.color || (b.types.part === 'guantes' ? '#fbf7ef' : '#b5432f') }; pend = {}; last = cur; mark(); i += b.n; prev = 'part'; mode = 'con'; link = null; article = false; continue; } }
     // «con cara de enfado»: la cara es lo que manda, no el «con cara»
     if (/^(con|with)$/.test(t.w) && toks[i + 1] && !toks[i + 1].sep) { const a = longest(toks, i, ['mood']), b = longest(toks, i + 1, ['mood']); if (a && b && b.n >= a.n) { link = 'con'; i++; continue; } if (a?.n === 2 && how && how !== 'animal' && readLook(toks, i + 1, how, { english, link: 'con' })?.n > 1) { link = 'con'; i++; continue; } }
     // «mi familia», «una pareja», «mis abuelos»: varias personas, cada una distinta (pero «una familia de osos» son osos)
@@ -158,8 +161,9 @@ function leer(toks, { base = null, explicit = null } = {}) {
   function choose(y, { is, raw, next, nextTok, before }) {
     const strong = is('concept') && raw.split(' ').length > 1, adjacent = ['concept', 'color', 'part', 'size', 'mood', 'material', 'dibujo'].includes(prev) && !article, afterDe = link === 'de';
     const nextColor = next.color !== undefined || /^#/.test(nextTok?.w || ''), colorish = next.color && !next.concept;
+    if (is('dibujo') && is('concept') && cur && !article && ['con', 'de', 'y'].includes(link)) return 'dibujo'; if (is('size') && is('concept') && !article && !link && cur && last !== cur && ['concept', 'color', 'material'].includes(prev)) return 'size';
     if (is('size') && is('concept')) { const bebe = /^(bebes?|baby|babies)$/.test(raw); if (cur && !article && !link && ['concept', 'look', 'color', 'mood'].includes(prev) && last === cur && !(bebe && kindOf(cur.id) === 'persona')) return 'size'; if (english && next.concept && !link) return 'size'; } // «un gato chico», «un dragón bebé», «a baby dragon»
-    if (is('verb') && (cur || !is('concept'))) return 'verb'; if (is('body') && cur && last !== cur || is('body') && last?.conQuien) return 'body';
+    if (is('verb') && (cur || !is('concept'))) return 'verb'; if (is('body') && cur && last !== cur || is('body') && last?.conQuien) return 'body'; if (is('body') && cur && last === cur && link === 'en' && subjects.length > 1 && (THING.has(get(cur.id).category) || SMALL.has(cur.id))) { last.conQuien = true; return 'body'; }
     if (is('material') && y.material === 'arcoiris' && (!is('concept') || (prev === 'concept' && !article) || (afterDe && !article))) return 'material'; if (english && is('material') && next.concept && !article) return 'material'; if (english && is('material') && next.concept && !link) return 'material';
     if (is('link') && !(is('concept') && article)) return 'link';
     if (is('kind') && y.kind === 'imagen' && /^(fondo|background)$/.test(raw) && (nextColor || link === 'sin' || /^(transparente|liso|transparent|vacio)$/.test(nextTok?.w || ''))) return 'background';
@@ -170,13 +174,13 @@ function leer(toks, { base = null, explicit = null } = {}) {
     if (is('place')) {
       const c = is('concept') ? get(y.concept) : null; if (!c && !(is('material') && afterDe && cur)) { if (!(is('size') || is('color')) || ['en', 'bajo'].includes(link)) return 'place'; }
       if (c && link === 'sobre' && cur && (c.category === 'lugar' || BIGPLACE.has(y.concept)) && BEING.has(get(cur.id).category)) return 'place'; // «volando sobre la ciudad»
-      if (c && ['en', 'bajo'].includes(link) && !strong) return 'place'; if (c && ['en', 'bajo'].includes(link) && PLACES[y.place]) return 'place';
+      if (c && ['en', 'bajo', 'junto'].includes(link) && !strong && !(link === 'junto' && c.category !== 'lugar')) return 'place'; if (c && ['en', 'bajo'].includes(link) && PLACES[y.place]) return 'place';
       if (c && !article && !cur && ['de', null].includes(link) && explicit === 'imagen' && c.name !== raw) return 'place';
       if (c && !cur && explicit !== 'modelo' && explicit !== 'sprite' && BIGPLACE.has(y.concept)) return 'place'; if (c && cur && afterDe) return 'place';
     }
     if (is('material') && ((afterDe && (last || prev === 'kind')) || (!is('concept') && !(is('color') && !METAL[y.color] && !/^(neon|gold|silver)$/.test(raw))))) { if (/^(brillante|luminos[oa]|neon)$/.test(raw) && prev === 'color' && is('shade')) return 'shade'; return 'material'; }
     if (is('color') && is('concept')) { if ((adjacent || prev === 'color' || (link === 'y' && lastColor) || (afterDe && before?.w === 'color') || part || (english && next.concept && !article) || (english && next.concept && get(y.concept).name !== raw)) && link !== 'con') return 'color'; return 'concept'; }
-    if (is('shade') && (prev === 'color' || next.color !== undefined) && !is('concept')) return 'shade';
+    if (is('shade') && (prev === 'color' || next.color !== undefined) && (!is('concept') || (/^brillantes?$/.test(raw) && prev === 'color'))) return 'shade';
     if (is('style') && y.style === 'grises' && /^blanco y negro$/.test(raw) && cur && before?.w !== 'en') return 'blackwhite';
     for (const k of ['random', 'again']) if (is(k) && (next.concept || cur) && is(k) && k === 'random') continue; else if (is(k) && !is('concept')) return k;
     if (raw === 'mono' && /^(muy|tan|so)$/.test(before?.w || '')) { y.mood = 'feliz'; return 'mood'; }
@@ -188,18 +192,18 @@ function leer(toks, { base = null, explicit = null } = {}) {
   function apply(k, v, raw, next) {
     switch (k) {
       case 'body': { // «con un loro en el hombro», «con una flor en la cabeza»
-        const at = subjects.indexOf(last); if (last.conQuien && at > 0) { subjects.splice(at, 1); cur = subjects[at - 1]; delete last.conQuien; if (v === 'cabeza') wear(cur, last); else hold(cur, last); }
+        const at = subjects.indexOf(last); if (last.conQuien && at > 0) { subjects.splice(at, 1); cur = subjects[at - 1]; delete last.conQuien; if (v === 'cabeza') wear(cur, last); else { if (/^(hombros?|shoulder)$/.test(raw)) last.en = 'hombro'; hold(cur, last); } } else if (/^(hombros?|shoulder)$/.test(raw) && cur.sostener?.includes(last)) last.en = 'hombro';
         else if (v === 'cabeza' && cur.sostener?.includes(last)) { cur.sostener = cur.sostener.filter((w) => w !== last); wear(cur, last); }
         link = null; prev = 'concept'; return; }
-      case 'link': if (v === 'y') { link = 'y'; if (prev !== 'color') prev = 'link'; return; } link = v; if (['con', 'llevar', 'sostener', 'sobre', 'sin', 'disfraz'].includes(v)) { flush(); mode = v; part = null; } prev = 'link'; return;
-      case 'concept': addConcept(v, raw); prev = 'concept'; part = null; printing = null; return;
+      case 'link': if (v === 'y') { link = 'y'; if (prev !== 'color') prev = 'link'; return; } link = v; if (v === 'en' && /^(junto|al lado|cerca|detras|delante|frente|next|near|in front)/.test(raw)) link = 'junto'; if (v === 'sobre') posa = /^sent|^sitting/.test(raw) ? 'sit' : /^(tumb|acost|recost)/.test(raw) ? 'lie' : null; if (['con', 'llevar', 'sostener', 'sobre', 'sin', 'disfraz'].includes(v)) { flush(); mode = v; part = null; } prev = 'link'; return;
+      case 'concept': addConcept(v, raw); if (/ con /.test(raw)) mode = 'con'; prev = 'concept'; part = null; printing = null; return;
       case 'color': if (english && !part && (next.concept || next.part || next.color)) { const hex = shade ? tone(v, shade) : v; shade = null; if (next.part && !next.concept) { part = next.part; paint(hex); part = null; } else { pend.color = hex; lastColor = { o: pend, k: 'color' }; } } else if (link === 'con' && cur && !next.concept && last === cur && cur.color) { cur.color2 = v; mark(); } else paint(v); prev = 'color'; link = link === 'y' ? null : link === 'de' || link === 'en' ? null : link; return;
       case 'blackwhite': paint(COLORS.blanco); paint(COLORS.negro); prev = 'color'; return;
       case 'shade': if (prev === 'color' && lastColor?.o[lastColor.k]) { lastColor.o[lastColor.k] = tone(lastColor.o[lastColor.k], v); mark(); } else if (next.color !== undefined) shade = v; return;
       case 'material': { const target = last || pend; target.material = v; if (base) delete target.color; touched.add(target); mark(); link = null; prev = 'material'; return; }
-      case 'dibujo': { const target = last || pend; target.dibujo = v; printing = target; mark(); if (link === 'con' || link === 'de') link = null; prev = 'dibujo'; return; }
+      case 'dibujo': { const target = last || pend; target.dibujo = v; printing = target; mark(); if (link === 'con' || /^(con|with) /.test(raw)) mode = 'con'; if (link === 'con' || link === 'de') link = null; prev = 'dibujo'; return; }
       case 'size': if (/^(bebe|baby)$/.test(raw) && cur && !(english && next.concept)) cur.tam = 0.72; else if (base && /mas/.test(toks.map((q) => q.w).join(' '))) out.escala = v >= 1 ? 2 : 0.5; else if (prev === 'kind') out.talla = v; else if (cur && !(english && next.concept)) (last?.id && last !== cur ? last : cur).tam = v; else pend.size = v; mark(); if (!cur) prev = 'size'; return;
-      case 'mood': if (cur && !(english && next.concept)) cur.cara = v; else pend.mood = v; mark(); link = null; if (prev !== 'concept') prev = 'mood'; return;
+      case 'mood': if (cur && !(english && next.concept)) cur.cara = v; else pend.mood = v; mark(); if (link === 'con' || /^(con|with) /.test(raw)) mode = 'con'; link = null; if (prev !== 'concept') prev = 'mood'; return;
       case 'hour': out.hora = v; link = null; mark(); return;
       case 'weather': out.clima = v; link = null; mark(); return;
       case 'noweather': out.clima = 'despejado'; link = null; mark(); return;

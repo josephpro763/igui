@@ -11,7 +11,7 @@ export const fail = (m) => { throw new Lesson(m); };
 export const pick = (o, ...names) => { for (const n of names) if (o[n] !== undefined && o[n] !== null) return o[n]; return undefined; };
 export const num = (v, what, { min = -12, max = 12, def } = {}) => { if (v === undefined) return def; const n = typeof v === 'string' ? parseFloat(v) : v; if (!Number.isFinite(n)) fail(`${what} debe ser un número (he recibido ${JSON.stringify(v)})`); return Math.max(min, Math.min(max, n)); };
 
-const KEYS = ['id', 'color', 'color2', 'material', 'dibujo', 'tonos', 'quitar', 'llevar', 'sostener', 'sobre', 'cara', 'opciones', 'azar', 'ejemplo'], OWN = ['materiales', 'materials', 'ojos', 'eyes', 'huesos', 'bones', 'esqueleto', 'rig', 'lineas', 'lines', 'luces', 'lights', 'anclas', 'anchors'];
+const KEYS = ['id', 'color', 'color2', 'material', 'dibujo', 'tonos', 'quitar', 'llevar', 'sostener', 'sobre', 'cara', 'opciones', 'azar', 'ejemplo', 'miembros', 'adornos', 'en', 'postura'], OWN = ['materiales', 'materials', 'ojos', 'eyes', 'huesos', 'bones', 'esqueleto', 'rig', 'lineas', 'lines', 'luces', 'lights', 'anclas', 'anchors'];
 /** Nombre en español o inglés, o id → id del catálogo */
 export function resolveName(name) {
   const raw = String(typeof name === 'object' && name ? name.id ?? name.nombre ?? '' : name ?? '').trim(); if (has(raw)) return raw; const p = plain(raw);

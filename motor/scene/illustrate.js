@@ -3,7 +3,7 @@ import { Rng } from '../core/rng.js';
 import { clamp, lerp, smooth, RAD } from '../core/math.js';
 import { Gradient, ramp, mixHex, hexToLin } from '../core/color.js';
 import { Sculpt, buildModel } from '../sculpt/sculpt.js';
-import { poseAt, resolveAnimation } from '../sculpt/animate.js';
+import { poseAt, resolveAnimation, QUIETAS, MOMENTO, alSuelo } from '../sculpt/animate.js';
 import { bake } from '../three/bake.js';
 import { renderSmooth } from '../render/smooth.js';
 
@@ -50,7 +50,7 @@ export const clearMeshes = () => baked.clear();
 
 function skyPaint(w) {
   const { W, H, horizon, noise, def } = w, grad = scaleOf(null, 1, w.sky), out = [0, 0, 0], top = def.ground ? horizon : H, open = !def.space && !def.cave && !def.under, clear = !w.weather.mix || w.weatherId === 'nublado', p = noise.p;
-  const sun = open && clear ? { x: W * (0.5 + w.side * 0.27), y: horizon * (w.hour.at + 0.03), r: H * (w.hour.dark ? 0.062 : ['atardecer', 'amanecer'].includes(w.hourId) ? 0.085 : 0.05), c: hexToLin(w.hour.sun || w.hour.moon), moon: !w.hour.sun } : null, stars = def.space ? 0.3 : w.hour.dark && clear && open ? 0.17 : 0, neb = def.space ? (w.place === 'luna' ? ['#2a2a6a', '#4a2a6a'] : ['#6a3fc0', '#2f7fd0']).map(hexToLin) : null;
+  const sun = open && clear ? { x: W * (0.5 + w.side * (w.luna ? 0.16 : 0.27)), y: horizon * (w.luna ? 0.4 : w.hour.at + 0.03), r: H * (w.hour.dark ? (w.luna ? 0.15 : 0.062) : ['atardecer', 'amanecer'].includes(w.hourId) ? 0.085 : 0.05), c: hexToLin(w.hour.sun || w.hour.moon), moon: !w.hour.sun } : null, stars = def.space ? 0.3 : w.hour.dark && clear && open ? 0.17 : 0, neb = def.space ? (w.place === 'luna' ? ['#2a2a6a', '#4a2a6a'] : ['#6a3fc0', '#2f7fd0']).map(hexToLin) : null;
   return (u, v) => {
     const x = u * W, y = v * H; grad(y / top, out);
     if (neb) { const a = noise.fbm2(x * 0.011, y * 0.019, 4), b = noise.fbm2(x * 0.017 + 40, y * 0.024 + 9, 4), k = clamp((a + 0.32) * 1.5) * Math.exp(-(((y - H * 0.45 - (x - W / 2) * 0.22) / (H * 0.3)) ** 2)) * 0.6, m = clamp(b * 2 + 0.5); for (let i = 0; i < 3; i++) out[i] += (neb[1][i] * (1 - m) + neb[0][i] * m - out[i]) * k; }
@@ -73,7 +73,7 @@ function groundPaint(w, fine) {
     if (w.lavaAt?.(x, d)) { const q = noise.fbm2(u * 1.6, t * 1.3, 3) + 0.42; hot(q, out); return 0.7 + q; }
     if (R && Math.abs(x) < w.roadHalf) { own = false; set = road; s = R.kind; if (Math.abs(x) > w.roadHalf * 0.93 || (Math.abs(x) < 0.07 * k && t % 2.4 < 1.35)) set = line; } else if (P) { const mid = w.pathAt(d); if (Math.abs(x - mid) < w.pathHalf * (0.86 + 0.3 * noise.n2(t * 0.9, x > mid ? 3 : 8) + 0.1 * noise.n2(t * 5, u * 5)) * (t > 26 ? Math.max(0, 1 - (t - 26) / 20) : 1)) { own = false; set = path; s = P.kind; } }
     if (own && w.water !== null && y < w.water + 0.07 * k) set = G.kind === 'dunas' ? (y < w.water + 0.06 * k ? wetC : main) : shore;
-    if (own && litter.length && noise.n2(u * 7, t * 6) > 0.5) { const c = litter[Math.floor((noise.n2(u * 9, t * 7) + 1) * 1.49)]; out[0] = c[0]; out[1] = c[1]; out[2] = c[2]; return 0; }
+    if (own && litter.length && noise.n2(u * 7, t * 6) > 0.5) { const c = litter[Math.max(0, Math.min(litter.length - 1, Math.floor((noise.n2(u * 9, t * 7) + 1) * 0.5 * litter.length)))]; out[0] = c[0]; out[1] = c[1]; out[2] = c[2]; return 0; }
     let v = shadeOf(s, u, t, px, noise, w.side); if (R && own && Math.abs(x) < w.roadHalf * 1.09) v = 0.86;
     if (G.craters && own) { const c = noise.worley2(u * 0.42 * G.craters, t * 0.42 * G.craters); if (c[2] > 0.35 && c[0] < 0.33) v += c[0] > 0.26 ? 0.16 : -0.16 + c[0] * 0.3; }
     if (G.kind === 'ajedrez' && own) { set = (Math.floor(u * 1.1) + Math.floor(t * 1.1)) & 1 ? main : alt; v = 0.62 + 0.05 * noise.n2(u, t); }
@@ -216,8 +216,8 @@ export function illustrate(w, { width = 1152, ss = 2, onProgress = null, time = 
   const lit = w.dark || def.cave || w.room;
   w.items.forEach((it, n) => {
     if (!seen(it) || size(it) < 3) return; const px = need.get(same(it)), star = it.role === 'sujeto', { model, mesh } = meshOf(it.req, star ? clamp(0.55 + px / 900, 0.7, 1.1) : it.role === 'mueble' ? 0.7 : clamp(0.34 + px / 1000, 0.4, 0.8), it.plain, star ? 60000 : it.role === 'mueble' ? 26000 : clamp(px * 36, 3500, 16000)), s = it.h / model.bounds.size[1];
-    const name = it.action ? resolveAnimation(model.rig, it.action) : star ? resolveAnimation(model.rig, it.fly && ['ave', 'bipedo', 'cuadrupedo', 'flotante'].includes(model.rig) ? 'fly' : it.fly && model.rig === 'pez' ? 'swim' : 'idle') : null, t = { walk: 0.12, run: 0.15, attack: 0.5, jump: 0.45, fly: 0.2, dance: 0.3, swim: 0.2 }[name] ?? 0.12 + it.phase;
-    add(mesh, { at: [it.x, it.y, -it.d], yaw: -it.turn, scale: s, pose: name ? poseAt(model.rig, name, (t + time) % 1) : null });
+    const name = it.action ? resolveAnimation(model.rig, it.action) : star ? resolveAnimation(model.rig, it.fly && ['ave', 'bipedo', 'cuadrupedo', 'flotante'].includes(model.rig) ? 'fly' : it.fly && model.rig === 'pez' ? 'swim' : 'idle') : null, t = MOMENTO[name] ?? 0.12 + it.phase, pose = name ? poseAt(model.rig, name, (t + time) % 1) : null, sube = QUIETAS.has(name) && !it.fly ? alSuelo(model, pose) * s : 0;
+    add(mesh, { at: [it.x, it.y + sube, -it.d], yaw: -it.turn, scale: s, pose });
     if (lit) { const a = -it.turn * RAD, c = Math.cos(a), q = Math.sin(a); for (const l of model.lights) { const [x, y, z] = l.at.map((v) => v * s); lamps.push({ at: [it.x + x * c + z * q, it.y + y, -it.d - x * q + z * c], rgb: hexToLin(l.color).map((v) => v * (l.power || 1) * (w.room ? 1.5 : 2.1)), radius: (star ? 1.7 : 2.7) * k * Math.sqrt(l.power || 1) }); } }
     onProgress?.(0.15 + (0.35 * n) / w.items.length);
   });
