@@ -20,7 +20,9 @@ export const CRIATURA = {
   cola: { no: 'Sin cola', corta: 'Corta', larga: 'Larga', peluda: 'Peluda', punta: 'Con punta', pompon: 'De pompón', rizada: 'Rizada', pez: 'De pez' },
   alas: { no: 'Sin alas', plumas: 'De plumas', murcielago: 'De murciélago', mariposa: 'De mariposa', hada: 'De hada' },
   lomo: { no: 'Nada', pinchos: 'Pinchos', cresta: 'Cresta', melena: 'Melena', caparazon: 'Caparazón', aletas: 'Aletas' },
+  patas: { seis: 'Seis patas', cuatro: 'Cuatro patas', ocho: 'Ocho patas (araña)', muchas: 'Muchas patas (ciempiés)' }, // solo lo usa el cuerpo de bichito
 };
+const PARES = { cuatro: 2, seis: 3, ocho: 4, muchas: 7 }; // mitad de las patas del bichito
 
 const hexOk = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c), claro = (c) => hexToLch(c)[0] > 0.84;
 const una = (t, v, def) => (typeof v === 'string' && Object.hasOwn(t, v) ? v : def);
@@ -96,7 +98,7 @@ const CUERPOS = {
     const [ax, ay, az] = { normal: [0.26, 0.23, 0.33], gordito: [0.36, 0.32, 0.36], largo: [0.2, 0.18, 0.5], alto: [0.24, 0.32, 0.28] }[o.talla], y = 0.36, s = new Sculpt('criatura', { rig: 'cuadrupedo', res: 82 }), p = o.garra || dark(o.color, 0.2), zA = -0.14 - az;
     s.mat('pelo', { ...pelo, rough: 0.4 }).mat('panza', o.panza).mat('pata', p).mat('garra', p).bone('torso', 'root', [0, y, 0]).bone('cabeza', 'torso', [0, y + 0.08, 0.2]).bones2('pataD', 'torso', [0.12, y - 0.04, 0.08]).bones2('pataT', 'torso', [0.12, y - 0.04, -0.08]);
     s.soft('cuerpo', 0.04).ball([0, y + 0.02, 0], [0.18, 0.16, 0.2], 'panza', { bone: 'torso' }).ball([0, y + ay * 0.42, zA], [ax, ay, az], 'pelo', { bone: 'torso' }).ball([0, y + 0.2, 0.3], [0.29, 0.255, 0.25], 'pelo', { bone: 'cabeza' }).hard();
-    for (let i = 0; i < 3; i++) { const z = 0.13 - i * 0.13; s.tube([[0.12, y - 0.02, z, 0.036], [0.36, y + 0.12, z * 1.9, 0.032], [0.47, 0.015, z * 2.7, 0.018]], 'pata', { bone: i % 2 ? 'pataT.L' : 'pataD.L', mirror: true }); }
+    const pares = PARES[o.patas] || 3, zTop = az * 0.42, dz = pares > 1 ? (zTop * 2) / (pares - 1) : 0; for (let i = 0; i < pares; i++) { const z = pares > 1 ? zTop - i * dz : 0, e = 1 + (z / Math.max(0.01, zTop)) * 0.25; s.tube([[0.12, y - 0.02, z, 0.036], [0.36, y + 0.12, z * 1.9 * e, 0.032], [0.47, 0.015, z * 2.7 * e, 0.018]], 'pata', { bone: i % 2 ? 'pataT.L' : 'pataD.L', mirror: true }); }
     s.anchor('cabeza', [0, y + 0.42, 0.28], { bone: 'cabeza', size: 0.74 }).anchor('cara', [0, y + 0.23, 0.53], { bone: 'cabeza', size: 0.74 }).anchor('cuello', [0, y + 0.04, 0.12], { bone: 'cabeza', size: 0.95, rot: [50, 0, 0] }).anchor('lomo', [0, y + ay * 1.3, zA], { bone: 'torso', size: 0.9 });
     s.info = { E: { y: y + 0.2, z: 0.3, r: 0.27 }, espalda: [[y + 0.44, 0.22, -14, 'cabeza'], [y + ay * 1.34, zA + az * 0.42, -14, 'torso'], [y + ay * 1.42, zA, 0, 'torso'], [y + ay * 1.2, zA - az * 0.52, 26, 'torso']], culo: [y + ay * 0.42, zA - az * 0.9], ala: [0.07, y + 0.17, -0.04], centro: [y + ay * 0.42, zA], tronco: [ax, ay, az], k: 0.8 }; return s;
   },
@@ -225,6 +227,6 @@ export function inventaCriatura(op = {}, semilla = 1) {
   si('cuernos', w('cuernos', [['no', 6], ['dos', reptil ? 3 : 1], ['uno', 1], ['diablo', 1], ['ciervo', c === 'cuatro' ? 0.8 : 0.1], ['carnero', c === 'cuatro' ? 0.6 : 0.1]].filter(([k]) => k === 'no' || c !== 'pez'))); si('cuantos', w('cuantos', [['dos', 9], ['uno', c === 'bola' || c === 'pie' ? 1.6 : 0.1], ['tres', c === 'bola' || c === 'pie' ? 0.9 : 0.1]]));
   si('mirada', w('mirada', [['normal', 6], ['grandes', 3], ['gato', reptil ? 3 : 0.5], ['felices', 0.7]])); si('ojos', t.ojos || f('ojos').pick(['#3f7fc8', '#4a9a5a', '#c98a2d', '#8a5fd0', '#e2609a', '#ffc93d'])); si('boca', w('boca', [['sonrisa', 5], ['risa', 2.4], ['colmillos', 2], ['lengua', 1.4], ['dientes', c === 'bola' || c === 'pie' ? 1.6 : 0.4]]));
   si('cola', w('cola', { cuatro: [['larga', 3], ['peluda', reptil ? 0.1 : 3], ['punta', 1.2], ['pompon', 1], ['corta', 1], ['rizada', 0.5]], pie: [['corta', 3], ['no', 2], ['pompon', 1.4], ['punta', 1.4], ['larga', 2]], bola: [['no', 4], ['corta', 1], ['punta', 1], ['pompon', 1]], ave: [['corta', 1]], pez: [['pez', 1]], serpiente: [['no', 1]], bicho: [['no', 1]] }[c]));
-  si('alas', w('alas', [['no', 7], ['plumas', c === 'ave' ? 2 : 0.8], ['murcielago', reptil || o.cuernos !== 'no' ? 2 : 0.7], ['mariposa', c === 'bicho' ? 3 : 0.3], ['hada', c === 'bicho' ? 3 : 0.5]].filter(([k]) => k === 'no' || c !== 'pez'))); si('lomo', w('lomo', [['no', 7], ['pinchos', reptil ? 3 : 1], ['cresta', reptil ? 3 : 1], ['melena', c === 'cuatro' ? 1 : 0.1], ['caparazon', c === 'cuatro' || c === 'pie' ? 0.8 : 0.1], ['aletas', c === 'pez' ? 5 : 0.3]]));
+  si('alas', w('alas', [['no', 7], ['plumas', c === 'ave' ? 2 : 0.8], ['murcielago', reptil || o.cuernos !== 'no' ? 2 : 0.7], ['mariposa', c === 'bicho' ? 3 : 0.3], ['hada', c === 'bicho' ? 3 : 0.5]].filter(([k]) => k === 'no' || c !== 'pez'))); si('lomo', w('lomo', [['no', 7], ['pinchos', reptil ? 3 : 1], ['cresta', reptil ? 3 : 1], ['melena', c === 'cuatro' ? 1 : 0.1], ['caparazon', c === 'cuatro' || c === 'pie' ? 0.8 : 0.1], ['aletas', c === 'pez' ? 5 : 0.3]])); if (c === 'bicho') si('patas', w('patas', [['seis', 6], ['ocho', 3], ['cuatro', 1], ['muchas', 1]])); else si('patas', 'seis');
   return o;
 }

@@ -6,4 +6,4 @@ Un taller creativo que funciona entero en tu navegador. Dices lo que quieres, o 
 
 No hay que instalar nada. Lo que escribes y lo que creas se queda en tu dispositivo.
 
-Versión 0.0.5
+Versión 0.0.6

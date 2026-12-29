@@ -33,7 +33,9 @@ export function variant(q, seed = 1) {
   if (!seed || seed === 1) return q; if (!q.id || q.id === 'escultura' || !has(q.id)) return q; // figura a medida (escultura/piezas): se deja tal cual, la variedad no toca lo que se definió a mano
   if (q.opciones && typeof q.opciones === 'object' && Object.keys(q.opciones).length) return q; // figura detallada pieza a pieza: ya está decidida, no se recolorea
   if (builderOf(q)) return { ...q, azar: hash(`${q.azar ?? 0}:${seed}`) % 999983 }; const r = new Rng(`version:${q.id}:${seed}`), being = BEING.has(get(q.id).category), o = structuredClone(q);
-  if (!o.material) { if (!o.color) o.color = r.pick(being && get(q.id).category === 'animal' ? COATS : HUES); else o.color = shiftHex(o.color, { hue: r.range(-28, 28), light: r.range(-0.08, 0.08) }); }
+  const hexOk = (c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  if (!o.material) { if (hexOk(o.color)) o.color = shiftHex(o.color, { hue: r.range(-28, 28), light: r.range(-0.08, 0.08) }); else if (!o.color && being) o.color = r.pick(get(q.id).category === 'animal' ? COATS : HUES); }
+  // Solo se inyecta color a seres (personas/animales): a un edificio o lugar no se le mete un color que su constructor no espera (daba materiales NaN)
   if (being) { if (!o.llevar?.length && r.chance(0.5)) o.llevar = [{ id: r.pick(EXTRAS) }]; if (!o.cara && r.chance(0.22)) o.cara = r.pick(['feliz', 'dormido']); }
   return o;
 }
