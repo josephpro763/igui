@@ -11,7 +11,7 @@ export function hexToRgb(hex) {
   if (!Number.isFinite(n)) throw new Error('Color no válido: ' + hex);
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
-const two = (x) => Math.round(clamp(x) * 255).toString(16).padStart(2, '0');
+const two = (x) => { const v = Math.round(clamp(x) * 255); return (Number.isFinite(v) ? v : 0).toString(16).padStart(2, '0'); }; // NaN -> 0: así rgbToHex nunca emite '#nannannan' que luego tumbe una creación
 export const rgbToHex = (rgb) => '#' + two(rgb[0]) + two(rgb[1]) + two(rgb[2]);
 export const hexToLin = (hex) => hexToRgb(hex).map(toLinear);
 export const linToHex = (lin) => rgbToHex(lin.map((c) => toSrgb(clamp(c))));
