@@ -36,6 +36,7 @@ export const vistazo = (plan) => ({ tipo: plan.tipo, resumen: plan.resumen, titu
 /** El plan listo para el obrero: con su semilla y separado de la ficha que se guardará con la creación */
 export function preparar(plan, autor) {
   if (!CREAN.has(plan.tipo)) throw new Lesson(`«${plan.tipo}» no es algo que se pueda crear`); const p = { ...plan }, padre = p.padre || null; delete p.padre;
-  sembrar(p.sujetos); if (p.semilla === undefined && ['imagen', 'musica'].includes(p.tipo)) p.semilla = 1 + suerte(99999); // cada vez, una escena y una canción nuevas
+  const aMedida = (p.sujetos || []).some((s) => s && typeof s === 'object' && (s.id === 'escultura' || s.piezas || (!s.id && s.nombre))); // figuras esculpidas a mano: no se varían, son tal cual se pidieron
+  sembrar(p.sujetos); if (p.semilla === undefined && (['imagen', 'musica'].includes(p.tipo) || (['sprite', 'modelo', 'pack'].includes(p.tipo) && !aMedida))) p.semilla = 1 + suerte(99999); // cada vez, una escena, una canción o una figura nuevas
   const ficha = { titulo: p.titulo || undefined, resumen: p.resumen, texto: p.texto || null, autor, padre, ...(p.avisos ? { avisos: p.avisos } : {}) }; for (const k of Object.keys(ficha)) if (ficha[k] === undefined) delete ficha[k]; return { plan: p, ficha };
 }
