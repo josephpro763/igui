@@ -69,9 +69,13 @@ export function impresora3d({ color = '#ff8f5a', color2 = '#7bd06a', figura = tr
   const h = cabezal;
   const s = obj('impresora 3D'); s.mat('c', { color: '#4a4666', rough: 0.45 }).mat('p', { color: '#c3cad8', metal: 0.6, rough: 0.3 }).mat('a', { color, rough: 0.4 });
   s.box([0, 0.1, 0], [1.0, 0.18, 0.8], 'c', { round: 0.03 }).box([0, 0.03, 0], [0.9, 0.06, 0.7], dark('#4a4666', 0.08)).box([0.26, 0.11, 0.405], [0.28, 0.1, 0.02], { color: '#7cf5dc', emit: 1.1 }, { round: 0.008 }).cyl([-0.3, 0.11, 0.41], 0.045, 0.04, 'a', { rot: [90, 0, 0] });
+  // Más detalle: cuatro patas, tres botones que brillan y una rejilla lateral
+  s.box([0.42, -0.01, 0.3], [0.11, 0.05, 0.11], dark('#4a4666', 0.12), { round: 0.02, mirror: true }).box([0.42, -0.01, -0.3], [0.11, 0.05, 0.11], dark('#4a4666', 0.12), { round: 0.02, mirror: true });
+  const btn = [{ color: '#7cf5dc', emit: 0.8 }, { color: '#f7b73c', emit: 0.7 }, { color: '#e8674a', emit: 0.7 }]; for (let i = 0; i < 3; i++) s.cyl([-0.06 - i * 0.085, 0.11, 0.408], 0.023, 0.018, btn[i], { rot: [90, 0, 0] });
+  s.box([-0.455, 0.12, 0], [0.025, 0.11, 0.4], { color: '#38344a', color2: '#55506e', pattern: 'stripes', axis: 'z', scale: 16, amount: 0.6, rough: 0.5 }, { round: 0.008 });
   s.box([0.43, 0.72, -0.14], [0.09, 1.08, 0.11], 'a', { round: 0.02, mirror: true }).box([0, 1.28, -0.14], [1.0, 0.11, 0.13], 'a', { round: 0.03 }).cyl([0, 0.86, -0.12], 0.022, 0.84, 'p', { rot: [0, 0, 90] }).cyl([0, 0.92, -0.12], 0.022, 0.84, 'p', { rot: [0, 0, 90] });
   s.box([h, 0.9, -0.03], [0.2, 0.2, 0.18], 'c', { round: 0.025 }).cyl([h, 0.91, 0.065], 0.055, 0.02, '#8a86a8', { rot: [90, 0, 0] }).cone([h, 0.8, -0.03], 0.05, 0.1, 'oro', { rot: [180, 0, 0] }).ball([h, 0.7, -0.03], 0.022, { color: '#fff0a0', emit: 1.8 });
-  s.box([0, 0.235, 0.02], [0.72, 0.03, 0.62], { color: '#5d6f9c', color2: '#7d90bd', pattern: 'checker', scale: 9, amount: 0.5, rough: 0.3 }, { round: 0.008 }); if (figura) s.use(dinosaurio({ color: color2 }), { at: [0.02, 0.25, 0.04], scale: 0.27, rot: [0, 18, 0] });
+  s.box([0, 0.235, 0.02], [0.72, 0.03, 0.62], { color: '#5d6f9c', color2: '#7d90bd', pattern: 'checker', scale: 9, amount: 0.5, rough: 0.3 }, { round: 0.008 }); if (figura) s.use(dinosaurio({ color: color2 }), { at: [0.02, 0.25, 0.04], scale: 0.27, rot: [0, 18, 0], slot: 'impreso' });
   s.torus([-0.3, 1.5, -0.14], 0.12, 0.05, color2).cyl([-0.3, 1.5, -0.14], 0.05, 0.13, '#f3ecdc', { rot: [90, 0, 0] }).tube([[-0.18, 1.52, -0.12, 0.01], [h - 0.04, 1.42, -0.04, 0.01], [h, 1.1, -0.02, 0.01]], color2);
   return hooks(s.light([0.1, 0.7, 0.5], '#ffe9a0', 0.6), [0, 1.36, -0.14], [0, 0.1, 0.42], 0.9);
 }

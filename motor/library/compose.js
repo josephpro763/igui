@@ -247,8 +247,13 @@ export function compose(req, { depth = 0 } = {}) {
       if (grip) attach(s, item, where, { scale: Math.min(1, 1.18 / max) });
       else { const k = 0.56 / max, q = a.rot || [0, 0, 0]; attach(s, item, where, { scale: k, rot: [-q[0], -q[1] + (hc.view.yaw ? 0 : 0), -q[2]], move: [-b.center[0] * k * (a.size || 1), (-b.lo[1] - b.size[1] * 0.24) * k * (a.size || 1), 0.05 + b.size[2] * k * 0.4] }); }
     } else if (hc && (c.category === 'mueble' || ON_TOP.has(c.id))) { // encima: una tarta en la mesa, velas en la tarta
+      if (c.id === 'impresora3d') { // la impresora imprime lo que le pidas, sobre su cama
+        s.parts = s.parts.filter((p) => p.slot !== 'impreso'); const k = 0.4 / max; // fuera el dino de muestra
+        s.use(item, { at: [0.02 - b.center[0] * k, 0.255 - b.lo[1] * k, 0.04 - b.center[2] * k], scale: k, slot: 'impreso' });
+      } else {
       const M = sketch(s), m = M.bounds, wide = Math.max(m.size[0], m.size[2]), k = ((c.category === 'mueble' ? 0.36 : 0.5) * wide) / max, n = hold.length > 1 ? (i ? 0.22 : -0.22) : c.id === 'mesa' ? -0.14 : 0, x = m.center[0] + n * m.size[0], z = m.center[2] + m.size[2] * 0.08, y = surfaceAt(M, 1, x, z);
       s.use(item, { at: [x - b.center[0] * k, (y > -1e9 ? y : m.hi[1]) - b.lo[1] * k - 0.005, z - b.center[2] * k], scale: k });
+      }
     } else { // sin manos: lo tiene al lado, en el suelo
       const m = sketch(s).bounds, k = (0.62 * Math.max(m.size[1], m.size[0])) / max;
       s.use(item, { at: [(i ? 1 : -1) * (m.size[0] / 2 + (b.size[0] * k) / 2 + 0.04) + m.center[0], m.lo[1] - b.lo[1] * k, m.hi[2] * 0.4], scale: k });

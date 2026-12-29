@@ -31,6 +31,9 @@ export function aclara(original) {
   cambia(`${B}(?:mitad|medi[oa]) caballo (?:,? ?y )?(?:mitad|medi[oa]) (?:persona|humano|humana|hombre|mujer|chic[oa]|niñ[oa])${E}`, 'centauro');
   cambia(`${B}(?:hombre|mujer|persona|chic[oa]|niñ[oa]) con (?:el |un )?(?:cuerpo|tren inferior|mitad|parte) (?:inferior |de abajo )?de caballo${E}`, 'centauro');
   cambia(`${B}(?:torso|medio cuerpo|parte de arriba) (?:humano |de persona |de hombre |de mujer )?(?:y |con )(?:el )?cuerpo de caballo${E}`, 'centauro');
+  // La impresora 3D imprime lo que le pidas: «imprimiendo una casa» → «con una casa» (se posa en su cama)
+  cambia('impresora 3d (?:que (?:esta )?imprime|imprimiendo|fabricando|que fabrica|que hace|haciendo) ', 'impresora con ');
+  cambia('impresora (?:que (?:esta )?imprime|imprimiendo|fabricando|que fabrica|que hace|haciendo) ', 'impresora con ');
   if (hay(/\bperr/)) cambia(`${CON}(?:que este )?(?:sacando )?(?:la )?lengua(?: (?:fuera|afuera))?${E}`, ' '); else cambia(`${B}sacando la lengua${E}`, 'con la lengua fuera');
   if (hay(/\brobot/)) cambia(`${CON}${UN}(?:dos |tres |cuatro )?ruedas${E}`, () => { (extra.nose ||= []).push('ruedas'); return ' '; });
   cambia(`${B}en (?:el |todo el )?(?:centro|medio)${E}(?! (?:de|del|comercial))`, ' '); cambia(`${B}(caminando|corriendo|volando|andando|camino|rumbo|nadando) (?:a|al|hacia|hacia el|para) (?:el |la |su )?([a-zñ]+)${E}`, (m) => { const mov = /^(camino|rumbo)$/.test(m[1]) ? 'caminando' : m[1]; return sitio(m[2]) ? `${mov} en ${m[2]}` : /^(oficina|trabajo|tienda|camara|frente|lado|arriba|abajo|adelante|horizonte|futuro)$/.test(m[2]) ? mov : null; });

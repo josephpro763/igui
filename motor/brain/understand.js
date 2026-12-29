@@ -222,6 +222,8 @@ function plan(v, nums, { texto, explicit, pack, previo, extra, seen, low }) {
   if (kinds.has('animado') && tipo === 'modelo') p.giro = true;
   if (tipo === 'imagen' && extra.nombre && !p.rotulo && /\b(poster|cartel|portada|postal|tarjeta|cover)\b/.test(low)) p.rotulo = extra.nombre; if (!p.rotulo) delete p.rotulo;
   if (tipo === 'imagen' && p.entorno && p.sujetos.length) { const i = p.sujetos.findIndex((q) => q.id === 'luciernaga' && q.cantidad > 1 && !q.llevar && !q.sostener && !q.accion && !q.tam); if (i >= 0) { p.vida = 'luciernagas'; p.sujetos.splice(i, 1); p.hora ||= 'noche'; } }
+  // La impresora imprime la figura que venga detrás: se posa en su cama, no va como figura aparte
+  if (p.sujetos && p.sujetos.length > 1 && p.sujetos[0].id === 'impresora3d' && !p.sujetos[0].sostener && !p.sujetos[0].llevar) { p.sujetos[0].sostener = [p.sujetos[1]]; p.sujetos = [p.sujetos[0]]; }
   if (p.variaciones > 1) p.variaciones = Math.min(tipo === 'sprite' ? 8 : 4, p.variaciones); if (!p.sujetos.length) delete p.sujetos; return p;
 }
 /** El acabado de una imagen cuando nadie lo dice: Igui va cambiando, y la misma frase da siempre el mismo */
